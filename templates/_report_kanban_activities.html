@@ -1,0 +1,44 @@
+<div class="kanban-board-report">
+    <div class="kanban-column a-letude">
+        <h4>A l'étude ({{ activites_a_letude|length }})</h4>
+        {% for activite in activites_a_letude %}
+            <div class="kanban-card-report">
+                <div class="card-header-report">
+                    <span class="description">{{ activite.description }}</span>
+                    <span class="entity">{{ activite.entity }}</span>
+                </div>
+                <div class="progress-container" title="Progression : {{ activite.progress_percentage }}%">
+                    <div class="progress-fill" style="width: {{ activite.progress_percentage }}%;"></div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    <div class="kanban-column en-cours">
+        <h4>En cours ({{ activites_en_cours|length }})</h4>
+        {% for activite in activites_en_cours %}
+            <div class="kanban-card-report">
+                <div class="card-header-report">
+                    <span class="description">{{ activite.description }}</span>
+                    <span class="entity">{{ activite.entity }}</span>
+                </div>
+                <div class="progress-container" title="Progression : {{ activite.progress_percentage }}%">
+                    <div class="progress-fill" style="width: {{ activite.progress_percentage }}%;"></div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    <div class="kanban-column termine">
+        <h4>Terminé (10 dernières)</h4>
+        {% for activite in activites_terminees %}
+            <div class="kanban-card-report">
+                <div class="card-header-report">
+                    <span class="description">{{ activite.description }}</span>
+                    <span class="entity">{{ activite.entity }}</span>
+                </div>
+                <div class="progress-container" title="Progression : 100%">
+                    <div class="progress-fill" style="width: 100%;"></div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>

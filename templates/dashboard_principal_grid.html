@@ -1,0 +1,228 @@
+{% extends "layout.html" %}
+
+{% block page_content %}
+{# ----- EN-TÊTE DE PAGE AVEC TITRE ET BOUTON D'EXPORT ----- #}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 15px;">
+    <h1 class="page-header" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">{{ title }} ({{ global_selected_month }}/{{ global_selected_year }})</h1>
+    <a href="{{ url_for('export_principal_pdf', year=global_selected_year, month=global_selected_month) }}" 
+       target="_blank"  {# Ouvre le PDF dans un nouvel onglet #}
+       style="padding: 8px 15px; background-color: #c0392b; color: white; text-decoration: none; border-radius: 4px; font-weight: bold;">
+       Exporter le Rapport PDF
+    </a>
+</div>
+
+
+{# =========================================================== #}
+{#    CONTENEUR PRINCIPAL POUR LA GRILLE GRIDSTACK             #}
+{# =========================================================== #}
+<div class="grid-stack">
+    {# Chaque section est maintenant un "grid-stack-item" avec une position et une taille initiales #}
+    {# 'gs-w' est la largeur (sur 12 colonnes), 'gs-h' est la hauteur #}
+
+    <div class="grid-stack-item" data-gs-x="0" data-gs-y="0" data-gs-width="12" data-gs-height="3">
+        <div class="grid-stack-item-content">
+            <h3 class="subsection-title" style="margin-top:0;">Récapitulatif Tickets Ouverts/Résolus</h3>
+            <div class="summary-table-container" style="margin-top:10px;">
+                {% if summary_ticket_data %}
+                <table class="summary-table">
+                    <thead><tr><th>Indicateur</th><th>Ville</th><th>Agglomération</th><th>Total</th></tr></thead>
+                    <tbody>
+                        <tr><td>Tickets Ouverts</td><td>{{ summary_ticket_data.ouverts.ville.current }} <span class="trend-value">({{ '%+d'|format(summary_ticket_data.ouverts.ville.difference) }}) {{ summary_ticket_data.ouverts.ville.trend }}</span></td><td>{{ summary_ticket_data.ouverts.agglomeration.current }} <span class="trend-value">({{ '%+d'|format(summary_ticket_data.ouverts.agglomeration.difference) }}) {{ summary_ticket_data.ouverts.agglomeration.trend }}</span></td><td>{{ summary_ticket_data.ouverts.total }} <span class="trend-value">({{ '%+d'|format(summary_ticket_data.ouverts.total_difference_value) }}) {{ summary_ticket_data.ouverts.total_trend }}</span></td></tr>
+                        <tr><td>Tickets Résolus</td><td>{{ summary_ticket_data.resolus.ville.current }} <span class="trend-value">({{ '%+d'|format(summary_ticket_data.resolus.ville.difference) }}) {{ summary_ticket_data.resolus.ville.trend }}</span></td><td>{{ summary_ticket_data.resolus.agglomeration.current }} <span class="trend-value">({{ '%+d'|format(summary_ticket_data.resolus.agglomeration.difference) }}) {{ summary_ticket_data.resolus.agglomeration.trend }}</span></td><td>{{ summary_ticket_data.resolus.total }} <span class="trend-value">({{ '%+d'|format(summary_ticket_data.resolus.total_difference_value) }}) {{ summary_ticket_data.resolus.total_trend }}</span></td></tr>
+                    </tbody>
+                </table>
+                {% else %}<p style="text-align:center;">Aucune donnée pour le récapitulatif des tickets.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-stack-item" data-gs-x="0" data-gs-y="3" data-gs-width="12" data-gs-height="6">
+        <div class="grid-stack-item-content">
+            <h3 class="subsection-title" style="margin-top:0;">Évolution Tickets (6 derniers mois)</h3>
+            <div class="charts-group-container" style="margin-top: 10px;">
+                <div class="chart-section" style="max-width: 48%;">
+                    <h4 style="font-size: 1.1em;">Ville</h4>
+                    <div class="chart-canvas-container" style="height:250px;"><canvas id="principalTicketingVilleEvolutionChart"></canvas></div>
+                </div>
+                <div class="chart-section" style="max-width: 48%;">
+                    <h4 style="font-size: 1.1em;">Agglomération</h4>
+                    <div class="chart-canvas-container" style="height:250px;"><canvas id="principalTicketingAggloEvolutionChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-stack-item" data-gs-x="0" data-gs-y="9" data-gs-width="6" data-gs-height="5">
+        <div class="grid-stack-item-content">
+            <h3 class="subsection-title" style="margin-top:0;">Comptes Active Directory</h3>
+            <div class="summary-table-container" style="margin-top:10px;">
+                {% if ad_summary_data %}
+				<table class="summary-table">
+					<thead><tr><th>Type de Compte</th><th>Agglomération</th><th>Ville</th></tr></thead>
+						<tbody>
+							<tr><td>Nbre total de compte</td><td>{{ ad_summary_data.agglomeration.total_comptes.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.agglomeration.total_comptes.previous }}">({{ '%+d'|format(ad_summary_data.agglomeration.total_comptes.difference) }}) {{ ad_summary_data.agglomeration.total_comptes.trend }}</span></td><td>{{ ad_summary_data.ville.total_comptes.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.ville.total_comptes.previous }}">({{ '%+d'|format(ad_summary_data.ville.total_comptes.difference) }}) {{ ad_summary_data.ville.total_comptes.trend }}</span></td></tr>
+							<tr><td>Comptes Physiques</td><td>{{ ad_summary_data.agglomeration.physiques.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.agglomeration.physiques.previous }}">({{ '%+d'|format(ad_summary_data.agglomeration.physiques.difference) }}) {{ ad_summary_data.agglomeration.physiques.trend }}</span></td><td>{{ ad_summary_data.ville.physiques.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.ville.physiques.previous }}">({{ '%+d'|format(ad_summary_data.ville.physiques.difference) }}) {{ ad_summary_data.ville.physiques.trend }}</span></td></tr>
+							<tr><td>Comptes Génériques</td><td>{{ ad_summary_data.agglomeration.generiques.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.agglomeration.generiques.previous }}">({{ '%+d'|format(ad_summary_data.agglomeration.generiques.difference) }}) {{ ad_summary_data.agglomeration.generiques.trend }}</span></td><td>{{ ad_summary_data.ville.generiques.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.ville.generiques.previous }}">({{ '%+d'|format(ad_summary_data.ville.generiques.difference) }}) {{ ad_summary_data.ville.generiques.trend }}</span></td></tr>
+							<tr><td>Comptes Externes</td><td>{{ ad_summary_data.agglomeration.externes.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.agglomeration.externes.previous }}">({{ '%+d'|format(ad_summary_data.agglomeration.externes.difference) }}) {{ ad_summary_data.agglomeration.externes.trend }}</span></td><td>{{ ad_summary_data.ville.externes.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.ville.externes.previous }}">({{ '%+d'|format(ad_summary_data.ville.externes.difference) }}) {{ ad_summary_data.ville.externes.trend }}</span></td></tr>
+						</tbody>
+				</table> {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-stack-item" data-gs-x="6" data-gs-y="9" data-gs-width="6" data-gs-height="4">
+        <div class="grid-stack-item-content">
+            <h3 class="subsection-title" style="margin-top:0;">Boîtes de Messagerie</h3>
+            <div class="summary-table-container" style="margin-top:10px;">
+                {% if exchange_summary_data %} <table class="summary-table">...</table> {% endif %}
+            </div>
+        </div>
+    </div>
+
+    </div> {# Fin de .grid-stack #}
+
+{# =========================================================== #}
+{# JAVASCRIPT POUR INITIALISER TOUS LES GRAPHIQUES DE CETTE PAGE #}
+{# =========================================================== #}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // --- Initialisation de GridStack ---
+    // Cela rend tous les .grid-stack-item dans .grid-stack déplaçables et redimensionnables.
+    var grid = GridStack.init({
+        column: 12, // Nous utilisons une grille à 12 colonnes
+        minRow: 1, // Hauteur minimale d'une ligne
+        cellHeight: '70px', // Hauteur de base pour une unité de hauteur (gs-h)
+        margin: 10, // Marge entre les briques
+    });
+	
+	// --- Plugin pour le texte au centre des Doughnuts ---
+    const doughnutTextPlugin = {
+        id: 'doughnutText',
+        afterDraw: (chart, args, options) => {
+            if (chart.config.type !== 'doughnut') return; 
+            const { ctx, chartArea } = chart;
+            if (!chartArea) return; 
+            const textLine1 = options.textLine1 || ''; 
+            const textLine2 = options.textLine2 || '';
+            ctx.save();
+            ctx.textAlign = 'center'; 
+            ctx.textBaseline = 'middle';
+            const textX = chartArea.left + chartArea.width / 2; 
+            const textY = chartArea.top + chartArea.height / 2;
+            if (textLine1 && textLine2) {
+                ctx.font = options.fontLine1 || 'bold 1em sans-serif';
+                ctx.fillStyle = options.colorLine1 || '#555555';
+                ctx.fillText(textLine1, textX, textY - 10);
+                ctx.font = options.fontLine2 || 'bold 1.2em sans-serif';
+                ctx.fillStyle = options.colorLine2 || '#000000';
+                ctx.fillText(textLine2, textX, textY + 12);
+            }
+            ctx.restore();
+        }
+    };
+    try { Chart.register(doughnutTextPlugin); } catch(e) { console.warn("Plugin doughnutText déjà enregistré."); }
+
+    // --- Fonction d'aide pour initialiser les graphiques de manière propre et sûre ---
+    function initChart(canvasId, chartConfig) {
+        const ctx = document.getElementById(canvasId);
+        if (ctx && chartConfig && chartConfig.data && chartConfig.data.labels && chartConfig.data.labels.length > 0) {
+            try {
+                new Chart(ctx.getContext('2d'), chartConfig);
+            } catch (e) {
+                console.error(`Erreur d'initialisation pour le graphique #${canvasId}:`, e);
+            }
+        }
+    }
+
+    // ===================================================================
+    // INITIALISATION DE TOUS LES GRAPHIQUES POUR LE DASHBOARD PRINCIPAL
+    // ===================================================================
+
+    // --- Graphiques Ticketing ---
+    const dataVilleCatTicketing = {{ data_ville_categories | tojson }};
+    initChart('principalTicketingVilleCategoriesChart', {
+        type: 'doughnut',
+        data: { labels: dataVilleCatTicketing.chart_labels, datasets: [{ data: dataVilleCatTicketing.chart_values, backgroundColor: dataVilleCatTicketing.chart_colors, borderColor: '#fff', borderWidth: 2 }] },
+        options: { responsive: true, plugins: { legend: { display: false }, doughnutText: { textLine1: 'Ville', textLine2: dataVilleCatTicketing.total_tickets.toString() }, datalabels: { display: false } } }
+    });
+    
+    const dataAggloCatTicketing = {{ data_agglo_categories | tojson }};
+    initChart('principalTicketingAggloCategoriesChart', {
+        type: 'doughnut',
+        data: { labels: dataAggloCatTicketing.chart_labels, datasets: [{ data: dataAggloCatTicketing.chart_values, backgroundColor: dataAggloCatTicketing.chart_colors, borderColor: '#fff', borderWidth: 2 }] },
+        options: { responsive: true, plugins: { legend: { display: false }, doughnutText: { textLine1: 'Agglomération', textLine2: dataAggloCatTicketing.total_tickets.toString() }, datalabels: { display: false } } }
+    });
+
+    initChart('principalTicketingVilleEvolutionChart', {type: 'line', data: {{ evolution_ville_data_ticketing | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}, plugins: {legend: {position: 'top'}}}});
+    initChart('principalTicketingAggloEvolutionChart', {type: 'line', data: {{ evolution_agglo_data_ticketing | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}, plugins: {legend: {position: 'top'}}}});
+
+    // --- Graphiques Infrastructure : Comptes AD ---
+    initChart('principalAdVilleEvolutionChart', {type: 'line', data: {{ ad_ville_line_chart_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}, plugins: {legend: {display: false}}}});
+    initChart('principalAdAggloEvolutionChart', {type: 'line', data: {{ ad_agglo_line_chart_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}, plugins: {legend: {display: false}}}});
+    
+    // --- Graphiques Infrastructure : Exchange ---
+    initChart('principalExchangeVilleEvolutionChart', {type: 'line', data: {{ evolution_exchange_ville_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {yNbre: {type: 'linear', display: true, position: 'left', title: {display: true, text: 'Nombre de Boîtes'}}, yVolume: {type: 'linear', display: true, position: 'right', title: {display: true, text: 'Volume (Go)'}, grid: {drawOnChartArea: false}}}, plugins: {legend: {position: 'top'}}}});
+    initChart('principalExchangeAggloEvolutionChart', {type: 'line', data: {{ evolution_exchange_agglo_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {yNbre: {type: 'linear', display: true, position: 'left', title: {display: true, text: 'Nombre de Boîtes'}}, yVolume: {type: 'linear', display: true, position: 'right', title: {display: true, text: 'Volume (Go)'}, grid: {drawOnChartArea: false}}}, plugins: {legend: {position: 'top'}}}});
+
+    // --- Graphiques Infrastructure Virtuelle ---
+    const vmProdData = {{ vm_prod_doughnut_data | tojson }};
+    initChart('vmProdDoughnutChart', {type: 'doughnut', data: {labels: vmProdData.labels, datasets: [{data: vmProdData.values, backgroundColor: vmProdData.colors, borderColor: '#fff', borderWidth: 2}]}, options: {responsive: true, plugins: {legend: {display: false}, doughnutText: {textLine1: `Total Prod : ${vmProdData.total_current_prod_vms}`, textLine2: vmProdData.trend_total_prod_vms, fontLine1: 'bold 1em Arial, sans-serif', colorLine1: '#555', fontLine2: 'bold 1.2em Arial, sans-serif', colorLine2: vmProdData.difference_total_prod_vms < 0 ? 'red' : (vmProdData.difference_total_prod_vms > 0 ? 'green' : '#6c757d')}, datalabels: {formatter: (v, c) => [c.chart.data.labels[c.dataIndex], v.toString()], color: '#000', textAlign: 'center', font: {weight: 'bold', size: 10}}}}});
+    
+    initChart('vmTypeStackedBarChart', {type: 'bar', data: {{ vm_type_stacked_bar_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {mode: 'index', intersect: false}}, scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true}}}});
+    
+    const storageData = {{ storage_chart_data | tojson }};
+    // Condition corrigée ici : utiliser 'storageData' au lieu de 'storage_chart_data'
+    if (storageData && storageData.labels && storageData.datasets.length === 2 && storageData.datasets.every(ds => ds.data) && storageData.datasets.every(ds => ds.trend_info)) {
+        initChart('principalStorageUsageGroupedBarChart', {
+            type: 'bar', 
+            data: storageData, 
+            options: {
+                responsive: true, maintainAspectRatio: false, 
+                plugins: {
+                    legend: {position: 'top'},
+                    tooltip: {mode: 'index', intersect: false, callbacks:{label: function(c){let l=c.dataset.label||'';if(l){l+=': ';}if(c.parsed.y!==null){l+=c.parsed.y+' Go';}if(c.dataset.trend_info&&c.dataset.trend_info[c.dataIndex]){const ti=c.dataset.trend_info[c.dataIndex];const dt=ti.diff>0?`+${ti.diff}`:ti.diff.toString();l+=` (N-1: ${ti.previous} Go, Diff: ${dt} ${ti.trend})`;}return l;}}},
+                    datalabels: {rotation: -90, color: '#333', font: {weight: 'bold', size: 9}, formatter: function(v,c){const li=[v+' Go'];if(c.dataset.trend_info&&c.dataset.trend_info[c.dataIndex]){const ti=c.dataset.trend_info[c.dataIndex];const dt=ti.diff>0?`+${ti.diff}`:ti.diff.toString();li.push(`(${dt}) ${ti.trend}`);}return li;}, align: 'center', anchor: 'center'}
+                }, 
+                scales: {x: {}, y: {beginAtZero: true, title: {display: true, text: 'Taille en Go'}}}
+            }
+        });
+    }
+
+    // ===================================================================
+    // LOGIQUE POUR LES BOUTONS DE TÉLÉCHARGEMENT DE GRAPHIQUES
+    // ===================================================================
+    document.querySelectorAll('.export-chart-btn').forEach(button => {
+        button.addEventListener('click', function(event) {
+            event.preventDefault();
+            
+            const chartId = this.dataset.chartId;
+            const chartName = this.dataset.chartName || 'graphique';
+            const canvas = document.getElementById(chartId);
+
+            if (!canvas) {
+                console.error("Canvas non trouvé pour l'export :", chartId);
+                return;
+            }
+
+            // Créer un canvas temporaire avec fond blanc pour l'export
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            tempCtx.fillStyle = '#FFFFFF';
+            tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+            tempCtx.drawImage(canvas, 0, 0);
+
+            // Créer le lien de téléchargement
+            const link = document.createElement('a');
+            const year = {{ global_selected_year }};
+            const month = {{ global_selected_month }};
+            link.download = `${chartName}_${year}-${String(month).padStart(2, '0')}.png`;
+            link.href = tempCanvas.toDataURL('image/png');
+            link.click();
+        });
+    });
+
+});
+</script>
+{% endblock %}

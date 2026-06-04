@@ -1,0 +1,781 @@
+{% extends "layout.html" %}
+
+{% block page_content %}
+{# ----- EN-TÊTE DE PAGE AVEC TITRE ET BOUTON D'EXPORT ----- #}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 15px;">
+    <h1 class="page-header" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">{{ title }} ({{ global_selected_month }}/{{ global_selected_year }})</h1>
+    <a href="{{ url_for('export_principal_pdf', year=global_selected_year, month=global_selected_month) }}" 
+       target="_blank"  {# Ouvre le PDF dans un nouvel onglet #}
+       style="padding: 8px 15px; background-color: #c0392b; color: white; text-decoration: none; border-radius: 4px; font-weight: bold;">
+       Exporter le Rapport PDF
+    </a>
+</div>
+
+<h2 class="section-title">Suivi des Activités</h2>
+
+	<div style="text-align: right; margin-bottom: 15px;">
+        <button id="showActivityReportBtn" style="padding: 8px 15px; font-size: 0.9em; cursor: pointer;">Voir la vue Rapport</button>
+    </div>
+    
+	<div class="kanban-board">
+        <div class="kanban-column">
+            <h4>A l'étude ({{ activites_a_letude|length }})</h4>
+            {% for activite in activites_a_letude %}
+                <div class="kanban-card">
+                    <p>{{ activite.description }}</p>
+                    <div class="progress-container" title="Progression : {{ activite.progress_percentage }}%">
+                        <div class="progress-fill" style="width: {{ activite.progress_percentage }}%;"></div>
+                    </div>
+                    <div class="card-footer">
+                        <span>Début : 
+                            {% if activite.date_debut %}{% set dt = activite.date_debut.split('-') %}{{ dt[2] }}-{{ dt[1] }}-{{ dt[0] }}{% endif %}
+                        </span>
+                        <strong>{{ activite.progress_percentage }}%</strong>
+                    </div>
+                </div>
+            {% else %}
+                <p style="text-align:center; color:#6c757d; font-size:0.9em;">Aucune activité.</p>
+            {% endfor %}
+        </div>
+
+        <div class="kanban-column">
+            <h4>En cours ({{ activites_en_cours|length }})</h4>
+            {% for activite in activites_en_cours %}
+                <div class="kanban-card">
+                    <p>{{ activite.description }}</p>
+                    <div class="progress-container" title="Progression : {{ activite.progress_percentage }}%">
+                        <div class="progress-fill" style="width: {{ activite.progress_percentage }}%;"></div>
+                    </div>
+                    <div class="card-footer">
+                        <span>Début : 
+                            {% if activite.date_debut %}{% set dt = activite.date_debut.split('-') %}{{ dt[2] }}-{{ dt[1] }}-{{ dt[0] }}{% endif %}
+                        </span>
+                        <strong>{{ activite.progress_percentage }}%</strong>
+                    </div>
+                </div>
+            {% else %}
+                <p style="text-align:center; color:#6c757d; font-size:0.9em;">Aucune activité.</p>
+            {% endfor %}
+        </div>
+
+        <div class="kanban-column termine">
+            <h4>Terminé (10 dernières)</h4>
+            {% for activite in activites_terminees %}
+                <div class="kanban-card">
+                    <p>{{ activite.description }}</p>
+                    <div class="progress-container" title="Progression : 100%">
+                        <div class="progress-fill" style="width: 100%;"></div>
+                    </div>
+                    <div class="card-footer">
+                        <span>Fin : 
+                            {% if activite.date_fin %}{% set dt = activite.date_fin.split('-') %}{{ dt[2] }}-{{ dt[1] }}-{{ dt[0] }}{% endif %}
+                        </span>
+                        <strong>100%</strong>
+                    </div>
+                </div>
+            {% else %}
+                <p style="text-align:center; color:#6c757d; font-size:0.9em;">Aucune activité.</p>
+            {% endfor %}
+        </div>
+    </div>
+	
+	</div> <hr style="margin: 50px 10%; border: 0; border-top: 2px solid #ecf0f1;">
+
+    <h2 class="section-title">Incidents Impactants (2 derniers mois)</h2>
+    <div class="summary-table-container">
+        {% if recent_incidents %}
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th style="width: 30%;">Évènement</th>
+                    <th>Date</th>
+                    <th>Durée Indispo.</th>
+                    <th>Programmé</th>
+                    <th>Population Impactée</th>
+                    <th>N° Ticket</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for incident in recent_incidents %}
+                <tr>
+                    <td style="text-align:left;">{{ incident.evenement }}</td>
+                    <td>{{ incident.date_incident | format_date_fr }}</td>
+                    <td>{{ incident.duree_indisponibilite }}</td>
+                    <td>{{ incident.est_programme }}</td>
+                    <td style="text-align:left;">{{ incident.population_impactee }}</td>
+                    <td>{{ incident.ticket_numero }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="text-align:center; color:#6c757d; font-size:1em; padding: 20px 0;">Aucun incident impactant enregistré pour les deux derniers mois.</p>
+        {% endif %}
+    </div>
+
+
+{# =========================================================== #}
+{# SECTION 1 : INDICATEURS TICKETING                         #}
+{# =========================================================== #}
+<h2 class="section-title">Indicateurs Ticketing</h2>
+
+<h3 class="subsection-title">Tickets par Catégorie</h3>
+<div class="charts-group-container">
+    {# Graphique en anneau pour Ville #}
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="principalTicketingVilleCategoriesChart" data-chart-name="Tickets_Categories_Ville">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Ville</h4>
+        {% if data_ville_categories and data_ville_categories.chart_labels and data_ville_categories.chart_values and data_ville_categories['chart_values']|length > 0 %}
+            <div class="chart-canvas-container" style="max-width: 380px;">
+                <canvas id="principalTicketingVilleCategoriesChart"></canvas>
+            </div>
+            {% if data_ville_categories.legend_items %}
+            <ul class="custom-vertical-legend"> 
+                {% for item in data_ville_categories.legend_items %}
+                <li>
+                    <span class="legend-color-box" style="background-color: {{ item.color }};"></span>
+                    <span class="legend-text">{{ item.label }} : {{ item.percentage }}% ({{ item.value }})</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        {% else %}
+            <p>Aucune donnée de catégorie disponible pour Ticketing Ville.</p>
+        {% endif %}
+    </div>
+    {# Graphique en anneau pour Agglomération #}
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="principalTicketingAggloCategoriesChart" data-chart-name="Tickets_Categories_Agglo">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Agglomération</h4>
+        {% if data_agglo_categories and data_agglo_categories.chart_labels and data_agglo_categories.chart_values and data_agglo_categories['chart_values']|length > 0 %}
+            <div class="chart-canvas-container" style="max-width: 380px;">
+                <canvas id="principalTicketingAggloCategoriesChart"></canvas>
+            </div>
+            {% if data_agglo_categories.legend_items %}
+             <ul class="custom-vertical-legend">
+                {% for item in data_agglo_categories.legend_items %}
+                <li>
+                    <span class="legend-color-box" style="background-color: {{ item.color }};"></span>
+                    <span class="legend-text">{{ item.label }} : {{ item.percentage }}% ({{ item.value }})</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        {% else %}
+            <p>Aucune donnée de catégorie disponible pour Ticketing Agglomération.</p>
+        {% endif %}
+    </div>
+</div>
+
+<h3 class="subsection-title">Récapitulatif Tickets Ouverts/Résolus</h3>
+<div class="summary-table-container">
+    {% if summary_ticket_data %}
+    <table class="summary-table">
+        <thead><tr><th>Indicateur</th><th>Ville</th><th>Agglomération</th><th>Total</th></tr></thead>
+        <tbody>
+            <tr><td>Tickets Ouverts</td><td>{{ summary_ticket_data.ouverts.ville.current }} <span class="trend-value" title="Mois précédent: {{ summary_ticket_data.ouverts.ville.previous }}">({{ '%+d'|format(summary_ticket_data.ouverts.ville.difference) }}) {{ summary_ticket_data.ouverts.ville.trend }}</span></td><td>{{ summary_ticket_data.ouverts.agglomeration.current }} <span class="trend-value" title="Mois précédent: {{ summary_ticket_data.ouverts.agglomeration.previous }}">({{ '%+d'|format(summary_ticket_data.ouverts.agglomeration.difference) }}) {{ summary_ticket_data.ouverts.agglomeration.trend }}</span></td><td>{{ summary_ticket_data.ouverts.total }} <span class="trend-value" title="Total mois précédent: {{ summary_ticket_data.ouverts.total_previous }}">({{ '%+d'|format(summary_ticket_data.ouverts.total_difference_value) }}) {{ summary_ticket_data.ouverts.total_trend }}</span></td></tr>
+            <tr><td>Tickets Résolus</td><td>{{ summary_ticket_data.resolus.ville.current }} <span class="trend-value" title="Mois précédent: {{ summary_ticket_data.resolus.ville.previous }}">({{ '%+d'|format(summary_ticket_data.resolus.ville.difference) }}) {{ summary_ticket_data.resolus.ville.trend }}</span></td><td>{{ summary_ticket_data.resolus.agglomeration.current }} <span class="trend-value" title="Mois précédent: {{ summary_ticket_data.resolus.agglomeration.previous }}">({{ '%+d'|format(summary_ticket_data.resolus.agglomeration.difference) }}) {{ summary_ticket_data.resolus.agglomeration.trend }}</span></td><td>{{ summary_ticket_data.resolus.total }} <span class="trend-value" title="Total mois précédent: {{ summary_ticket_data.resolus.total_previous }}">({{ '%+d'|format(summary_ticket_data.resolus.total_difference_value) }}) {{ summary_ticket_data.resolus.total_trend }}</span></td></tr>
+        </tbody>
+    </table>
+    {% else %}<p style="text-align:center;">Aucune donnée pour le récapitulatif des tickets.</p>{% endif %}
+</div>
+
+<h3 class="subsection-title">Évolution Tickets (6 derniers mois)</h3>
+<div class="charts-group-container">
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="principalTicketingVilleEvolutionChart" data-chart-name="Evolution_Tickets_Ville">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Ville</h4>
+        {% if evolution_ville_data_ticketing and evolution_ville_data_ticketing.labels %}
+            <div class="chart-canvas-container" style="height:300px;"><canvas id="principalTicketingVilleEvolutionChart"></canvas></div>
+        {% else %}<p>Aucune donnée d'évolution Ticketing Ville.</p>{% endif %}
+    </div>
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="principalTicketingAggloEvolutionChart" data-chart-name="Evolution_Tickets_Agglo">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Agglomération</h4>
+        {% if evolution_agglo_data_ticketing and evolution_agglo_data_ticketing.labels %}
+            <div class="chart-canvas-container" style="height:300px;"><canvas id="principalTicketingAggloEvolutionChart"></canvas></div>
+        {% else %}<p>Aucune donnée d'évolution Ticketing Agglomération.</p>{% endif %}
+    </div>
+</div>
+
+<hr style="margin: 50px 10%; border: 0; border-top: 2px solid #ecf0f1;">
+
+{# =========================================================== #}
+{# SECTION 2 : INDICATEURS INFRASTRUCTURE                      #}
+{# =========================================================== #}
+<h2 class="section-title">Indicateurs Infrastructure</h2>
+
+<h3 class="subsection-title">Comptes Active Directory</h3>
+<div class="summary-table-container">
+    {% if ad_summary_data %}
+        <table class="summary-table">
+            <thead><tr><th>Type de Compte</th><th>Agglomération</th><th>Ville</th></tr></thead>
+            <tbody>
+                <tr><td>Nbre total de compte</td><td>{{ ad_summary_data.agglomeration.total_comptes.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.agglomeration.total_comptes.previous }}">({{ '%+d'|format(ad_summary_data.agglomeration.total_comptes.difference) }}) {{ ad_summary_data.agglomeration.total_comptes.trend }}</span></td><td>{{ ad_summary_data.ville.total_comptes.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.ville.total_comptes.previous }}">({{ '%+d'|format(ad_summary_data.ville.total_comptes.difference) }}) {{ ad_summary_data.ville.total_comptes.trend }}</span></td></tr>
+                <tr><td>Comptes Physiques</td><td>{{ ad_summary_data.agglomeration.physiques.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.agglomeration.physiques.previous }}">({{ '%+d'|format(ad_summary_data.agglomeration.physiques.difference) }}) {{ ad_summary_data.agglomeration.physiques.trend }}</span></td><td>{{ ad_summary_data.ville.physiques.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.ville.physiques.previous }}">({{ '%+d'|format(ad_summary_data.ville.physiques.difference) }}) {{ ad_summary_data.ville.physiques.trend }}</span></td></tr>
+                <tr><td>Comptes Génériques</td><td>{{ ad_summary_data.agglomeration.generiques.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.agglomeration.generiques.previous }}">({{ '%+d'|format(ad_summary_data.agglomeration.generiques.difference) }}) {{ ad_summary_data.agglomeration.generiques.trend }}</span></td><td>{{ ad_summary_data.ville.generiques.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.ville.generiques.previous }}">({{ '%+d'|format(ad_summary_data.ville.generiques.difference) }}) {{ ad_summary_data.ville.generiques.trend }}</span></td></tr>
+                <tr><td>Comptes Externes</td><td>{{ ad_summary_data.agglomeration.externes.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.agglomeration.externes.previous }}">({{ '%+d'|format(ad_summary_data.agglomeration.externes.difference) }}) {{ ad_summary_data.agglomeration.externes.trend }}</span></td><td>{{ ad_summary_data.ville.externes.current }} <span class="trend-value" title="Mois précédent: {{ ad_summary_data.ville.externes.previous }}">({{ '%+d'|format(ad_summary_data.ville.externes.difference) }}) {{ ad_summary_data.ville.externes.trend }}</span></td></tr>
+            </tbody>
+        </table>
+    {% else %}<p style="text-align:center;">Aucune donnée pour le récapitulatif AD.</p>{% endif %}
+</div>
+<div class="charts-group-container">
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="principalAdVilleEvolutionChart" data-chart-name="Evolution_AD_Ville">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Évolution Comptes AD - Ville</h4>
+        {% if ad_ville_line_chart_data and ad_ville_line_chart_data.labels %}
+            <div class="chart-canvas-container" style="height:300px;"><canvas id="principalAdVilleEvolutionChart"></canvas></div>
+            {% if ad_ville_line_chart_data.datasets and ad_ville_line_chart_data.datasets|length >= 4 %}
+            <table class="custom-line-legend-table">
+                 <tr><td><div class="legend-item-cell-content"><span class="legend-color-box" style="background-color: {{ ad_ville_line_chart_data.datasets[0].borderColor }};"></span><span class="legend-text">{{ ad_ville_line_chart_data.datasets[0].label.replace(' - Ville', '') }}</span></div></td><td><div class="legend-item-cell-content"><span class="legend-color-box" style="background-color: {{ ad_ville_line_chart_data.datasets[1].borderColor }};"></span><span class="legend-text">{{ ad_ville_line_chart_data.datasets[1].label.replace(' - Ville', '') }}</span></div></td></tr>
+                 <tr><td><div class="legend-item-cell-content"><span class="legend-color-box" style="background-color: {{ ad_ville_line_chart_data.datasets[2].borderColor }};"></span><span class="legend-text">{{ ad_ville_line_chart_data.datasets[2].label.replace(' - Ville', '') }}</span></div></td><td><div class="legend-item-cell-content"><span class="legend-color-box" style="background-color: {{ ad_ville_line_chart_data.datasets[3].borderColor }};"></span><span class="legend-text">{{ ad_ville_line_chart_data.datasets[3].label.replace(' - Ville', '') }}</span></div></td></tr>
+            </table>
+            {% endif %}
+        {% else %}<p>Aucune donnée d'évolution AD Ville.</p>{% endif %}
+    </div>
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="principalAdAggloEvolutionChart" data-chart-name="Evolution_AD_Agglo">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Évolution Comptes AD - Agglomération</h4>
+        {% if ad_agglo_line_chart_data and ad_agglo_line_chart_data.labels %}
+             <div class="chart-canvas-container" style="height:300px;"><canvas id="principalAdAggloEvolutionChart"></canvas></div>
+            {% if ad_agglo_line_chart_data.datasets and ad_agglo_line_chart_data.datasets|length >= 4 %}
+            <table class="custom-line-legend-table">
+                <tr><td><div class="legend-item-cell-content"><span class="legend-color-box" style="background-color: {{ ad_agglo_line_chart_data.datasets[0].borderColor }};"></span><span class="legend-text">{{ ad_agglo_line_chart_data.datasets[0].label.replace(' - Agglo', '') }}</span></div></td><td><div class="legend-item-cell-content"><span class="legend-color-box" style="background-color: {{ ad_agglo_line_chart_data.datasets[1].borderColor }};"></span><span class="legend-text">{{ ad_agglo_line_chart_data.datasets[1].label.replace(' - Agglo', '') }}</span></div></td></tr>
+                <tr><td><div class="legend-item-cell-content"><span class="legend-color-box" style="background-color: {{ ad_agglo_line_chart_data.datasets[2].borderColor }};"></span><span class="legend-text">{{ ad_agglo_line_chart_data.datasets[2].label.replace(' - Agglo', '') }}</span></div></td><td><div class="legend-item-cell-content"><span class="legend-color-box" style="background-color: {{ ad_agglo_line_chart_data.datasets[3].borderColor }};"></span><span class="legend-text">{{ ad_agglo_line_chart_data.datasets[3].label.replace(' - Agglo', '') }}</span></div></td></tr>
+            </table>
+            {% endif %}
+        {% else %}<p>Aucune donnée d'évolution AD Agglomération.</p>{% endif %}
+    </div>
+</div>
+
+<h3 class="subsection-title">Boîtes de Messagerie</h3>
+<div class="summary-table-container">
+    {% if exchange_summary_data %}
+        <table class="summary-table">
+            <thead><tr><th>Indicateur</th><th>Agglomération</th><th>Ville</th></tr></thead>
+            <tbody>
+                <tr><td>Nbre de boîtes de messagerie</td><td>{{ exchange_summary_data.nbre_boites.agglomeration.current }} <span class="trend-value" title="Mois précédent: {{ exchange_summary_data.nbre_boites.agglomeration.previous }}">({{ '%+.0f'|format(exchange_summary_data.nbre_boites.agglomeration.difference) }}) {{ exchange_summary_data.nbre_boites.agglomeration.trend }}</span></td><td>{{ exchange_summary_data.nbre_boites.ville.current }} <span class="trend-value" title="Mois précédent: {{ exchange_summary_data.nbre_boites.ville.previous }}">({{ '%+.0f'|format(exchange_summary_data.nbre_boites.ville.difference) }}) {{ exchange_summary_data.nbre_boites.ville.trend }}</span></td></tr>
+                <tr><td>Volume total des boîtes (Go)</td><td>{{ "%.2f"|format(exchange_summary_data.volume_boites.agglomeration.current) }} <span class="trend-value" title="Mois précédent: {{ '%.2f'|format(exchange_summary_data.volume_boites.agglomeration.previous) }}">({{ '%+.2f'|format(exchange_summary_data.volume_boites.agglomeration.difference) }}) {{ exchange_summary_data.volume_boites.agglomeration.trend }}</span></td><td>{{ "%.2f"|format(exchange_summary_data.volume_boites.ville.current) }} <span class="trend-value" title="Mois précédent: {{ '%.2f'|format(exchange_summary_data.volume_boites.ville.previous) }}">({{ '%+.2f'|format(exchange_summary_data.volume_boites.ville.difference) }}) {{ exchange_summary_data.volume_boites.ville.trend }}</span></td></tr>
+            </tbody>
+        </table>
+    {% else %}<p style="text-align:center;">Aucune donnée pour le récapitulatif Exchange.</p>{% endif %}
+</div>
+<div class="charts-group-container">
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="principalExchangeVilleEvolutionChart" data-chart-name="Evolution_Mail_Ville">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Évolution Messagerie - Ville</h4>
+        {% if evolution_exchange_ville_data and evolution_exchange_ville_data.labels %}
+            <div class="chart-canvas-container" style="height:300px;"><canvas id="principalExchangeVilleEvolutionChart"></canvas></div>
+        {% else %}<p>Aucune donnée d'évolution Messagerie Ville.</p>{% endif %}
+    </div>
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="principalExchangeAggloEvolutionChart" data-chart-name="Evolution_Mail_Agglo">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Évolution Messagerie - Agglomération</h4>
+        {% if evolution_exchange_agglo_data and evolution_exchange_agglo_data.labels %}
+             <div class="chart-canvas-container" style="height:300px;"><canvas id="principalExchangeAggloEvolutionChart"></canvas></div>
+        {% else %}<p>Aucune donnée d'évolution Messagerie Agglomération.</p>{% endif %}
+    </div>
+</div>
+
+<h3 class="subsection-title">Postes de Travail</h3>
+<div class="charts-group-container"> {# On réutilise cette classe pour la disposition #}
+    {% for entity_key, entity_name in [('ville', 'Ville'), ('agglomeration', 'Agglomération')] %}
+    <div class="summary-table-container" style="flex: 1; min-width: 400px;">
+        <h4 style="text-align:center; margin-bottom:10px;">{{ entity_name }}</h4>
+        {% if workstation_summary_data.get(entity_key) %}
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Nbre AD</th>
+                    <th>Nbre EDR</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Postes en Windows 10</td>
+                    <td>{{ workstation_summary_data[entity_key].win10.ad }} {{ workstation_summary_data[entity_key].win10.ad_trend }}</td>
+                    <td>{{ workstation_summary_data[entity_key].win10.edr }} {{ workstation_summary_data[entity_key].win10.edr_trend }}</td>
+                    <td rowspan="2" style="vertical-align: middle; font-weight:bold; font-size:1.2em;">
+                        {{ workstation_summary_data[entity_key].total.current }} {{ workstation_summary_data[entity_key].total.trend }}
+                    </td>
+                </tr>
+                <tr>
+                    <td>Postes en Windows 11</td>
+                    <td>{{ workstation_summary_data[entity_key].win11.ad }} {{ workstation_summary_data[entity_key].win11.ad_trend }}</td>
+                    <td>{{ workstation_summary_data[entity_key].win11.edr }} {{ workstation_summary_data[entity_key].win11.edr_trend }}</td>
+                </tr>
+            </tbody>
+        </table>
+        {% else %}
+        <p>Données non disponibles pour {{ entity_name }}.</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+<div class="charts-group-container">
+    {% for entity_key, entity_name in [('ville', 'Ville'),('agglomeration', 'Agglomération')] %}
+        <div class="chart-section">
+            {#<button class="export-chart-btn" data-chart-id="ws{{entity_key}}Win10Chart" data-chart-name="Evo_Postes_Win10_{{entity_name}}">Télécharger</button>#}
+            <h4 style="font-size: 1.1em;">Évolution Postes Windows 10 - {{ entity_name }}</h4>
+            <div class="chart-canvas-container" style="height:250px;"><canvas id="ws{{entity_key}}Win10Chart"></canvas></div>
+        </div>
+        <div class="chart-section">
+            {#<button class="export-chart-btn" data-chart-id="ws{{entity_key}}Win11Chart" data-chart-name="Evo_Postes_Win11_{{entity_name}}">Télécharger</button>#}
+            <h4 style="font-size: 1.1em;">Évolution Postes Windows 11 - {{ entity_name }}</h4>
+            <div class="chart-canvas-container" style="height:250px;"><canvas id="ws{{entity_key}}Win11Chart"></canvas></div>
+        </div>
+    {% endfor %}
+</div>
+
+<hr style="margin: 50px 10%; border: 0; border-top: 2px solid #ecf0f1;">
+
+{# =========================================================== #}
+{# SECTION 3 : INDICATEURS INFRASTRUCTURE VIRTUELLE            #}
+{# =========================================================== #}
+<h2 class="section-title">Indicateurs Infrastructure Virtuelle</h2>
+
+<h3 class="subsection-title">Répartition des Machines Virtuelles</h3>
+<div class="charts-group-container">
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="vmProdDoughnutChart" data-chart-name="Répartition_VM_Production">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">VM de Production par Entité</h4>
+        {% if vm_prod_doughnut_data and vm_prod_doughnut_data.labels and vm_prod_doughnut_data['values']|length > 0 %}
+            <div class="chart-canvas-container" style="max-width: 380px;">
+                <canvas id="vmProdDoughnutChart"></canvas>
+            </div>
+        {% else %}
+            <p>Aucune donnée de VM de production disponible.</p>
+        {% endif %}
+    </div>
+    <div class="chart-section">
+	{#<button class="export-chart-btn" data-chart-id="vmTypeStackedBarChart" data-chart-name="Répartition_VM_Types">Télécharger</button>#}
+        <h4 style="text-align:center; margin-bottom:10px; font-size: 1.1em;">Répartition VM par Type et Entité</h4>
+        {% if vm_type_stacked_bar_data and vm_type_stacked_bar_data.labels %}
+            <div class="chart-canvas-container" style="height:350px;">
+                <canvas id="vmTypeStackedBarChart"></canvas>
+            </div>
+            {% if vm_type_stacked_bar_data.datasets %}
+            <ul class="custom-vertical-legend">
+                {% for dataset in vm_type_stacked_bar_data.datasets %}
+                <li><span class="legend-color-box" style="background-color: {{ dataset.backgroundColor }};"></span><span class="legend-text">{{ dataset.label }}</span></li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+            <p class="total-display">Total Machines Virtuelles : <strong>{{ overall_total_vms_for_stacked_bar }}</strong></p>
+        {% else %}
+            <p>Aucune donnée pour l'histogramme des types de VM.</p>
+        {% endif %}
+    </div>
+</div>
+
+<h3 class="subsection-title">Répartition des Systèmes d'Exploitation</h3>
+<div class="summary-table-container">
+    <h4 style="text-align:center; margin-bottom:10px;">OS Microsoft</h4>
+    {% if ms_os_table_data %}
+    <table class="summary-table">
+        <thead><tr><th style="width: 40%;">Système d'Exploitation</th><th>Ville</th><th>Agglomération</th><th>Mutualisé</th></tr></thead>
+        <tbody>
+        {% for os_data in ms_os_table_data %}
+        <tr class="{% if os_data.support_status == 'unsupported' %}unsupported-os-row{% elif os_data.support_status == 'approaching_eol' %}approaching-eol-row{% elif os_data.support_status == 'well_supported' %}well-supported-os-row{% endif %}">
+            <td>{{ os_data.os_version }}{% if os_data.support_status == 'unsupported' %}<span class="eol-tag unsupported-os-tag">(Non Supporté)</span>{% elif os_data.support_status == 'approaching_eol' %}<span class="eol-tag approaching-eol-tag">(Support Bientôt Terminé)</span>{% endif %}</td>
+            <td>{{ os_data.ville.current }}{% if os_data.ville.current != os_data.ville.previous %}<span class="trend-value" title="Mois précédent: {{ os_data.ville.previous }}"> ({{ '%+d'|format(os_data.ville.difference) }}) {{ os_data.ville.trend }}</span>{% endif %}</td>
+            <td>{{ os_data.agglomeration.current }}{% if os_data.agglomeration.current != os_data.agglomeration.previous %}<span class="trend-value" title="Mois précédent: {{ os_data.agglomeration.previous }}"> ({{ '%+d'|format(os_data.agglomeration.difference) }}) {{ os_data.agglomeration.trend }}</span>{% endif %}</td>
+            <td>{{ os_data.mutualisee.current }}{% if os_data.mutualisee.current != os_data.mutualisee.previous %}<span class="trend-value" title="Mois précédent: {{ os_data.mutualisee.previous }}"> ({{ '%+d'|format(os_data.mutualisee.difference) }}) {{ os_data.mutualisee.trend }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}<p style="text-align:center;">Aucune donnée d'OS Microsoft.</p>{% endif %}
+</div>
+<div class="summary-table-container">
+    <h4 style="text-align:center; margin-bottom:10px;">Distributions Linux</h4>
+    {% if linux_distro_table_data %}
+    <table class="summary-table">
+        <thead><tr><th style="width: 40%;">Distribution Linux</th><th>Ville</th><th>Agglomération</th><th>Mutualisé</th></tr></thead>
+        <tbody>
+        {% for distro_data in linux_distro_table_data %}
+        <tr>
+            <td>{{ distro_data.distro_name }}</td>
+            <td>{{ distro_data.ville.current }}{% if distro_data.ville.current != distro_data.ville.previous %}<span class="trend-value" title="Mois précédent: {{ distro_data.ville.previous }}"> ({{ '%+d'|format(distro_data.ville.difference) }}) {{ distro_data.ville.trend }}</span>{% endif %}</td>
+            <td>{{ distro_data.agglomeration.current }}{% if distro_data.agglomeration.current != distro_data.agglomeration.previous %}<span class="trend-value" title="Mois précédent: {{ distro_data.agglomeration.previous }}"> ({{ '%+d'|format(distro_data.agglomeration.difference) }}) {{ distro_data.agglomeration.trend }}</span>{% endif %}</td>
+            <td>{{ distro_data.mutualisee.current }}{% if distro_data.mutualisee.current != distro_data.mutualisee.previous %}<span class="trend-value" title="Mois précédent: {{ distro_data.mutualisee.previous }}"> ({{ '%+d'|format(distro_data.mutualisee.difference) }}) {{ distro_data.mutualisee.trend }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}<p style="text-align:center;">Aucune donnée de distribution Linux.</p>{% endif %}
+</div>
+<div class="percentage-split-container">
+    {% if percentage_split_data and percentage_split_data.total_os_vms_current > 0 %}
+        <div class="os-split-block"><img src="{{ url_for('static', filename='images/windows_logo.png') }}" alt="MS" class="logo-split"><span class="percentage">{{ "%.1f"|format(percentage_split_data.microsoft.current_percentage) }}%</span><span class="trend">({{ '%+.1f'|format(percentage_split_data.microsoft.diff_percentage) }}%) {{ percentage_split_data.microsoft.trend }}</span><div class="vm-count">{{ percentage_split_data.microsoft.current_count }} VM Microsoft</div></div>
+        <div class="os-split-block"><img src="{{ url_for('static', filename='images/linux_logo.png') }}" alt="Lin" class="logo-split"><span class="percentage">{{ "%.1f"|format(percentage_split_data.linux.current_percentage) }}%</span><span class="trend">({{ '%+.1f'|format(percentage_split_data.linux.diff_percentage) }}%) {{ percentage_split_data.linux.trend }}</span><div class="vm-count">{{ percentage_split_data.linux.current_count }} VM Linux</div></div>
+    {% else %}<p style="text-align:center;">Données de répartition % MS/Linux non disponibles.</p>{% endif %}
+</div>
+{% if percentage_split_data and percentage_split_data.total_os_vms_current > 0 %}<p style="text-align:center; font-size:0.9em; color: #777;">Basé sur un total de {{ percentage_split_data.total_os_vms_current }} VM avec OS identifié.</p>{% endif %}
+
+<h3 class="subsection-title" style="font-style: italic; color: #16a085;">Focus : Serveurs de Production</h3>
+
+    <div class="summary-table-container">
+        <h4 style="text-align:center; margin-bottom:10px;">Répartition Globale par OS (Production)</h4>
+        {% if prod_os_table_data %}
+        <table class="summary-table" style="max-width: 600px;">
+            <thead>
+                <tr>
+                    <th style="width: 70%;">Système d'Exploitation</th>
+                    <th>Nombre de Serveurs</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for os_data in prod_os_table_data %}
+                <tr>
+                    <td>{{ os_data.os_name }}</td>
+                    <td>
+                        {{ os_data.current }}
+                        {% if os_data.current != os_data.previous %}
+                        <span class="trend-value" title="Mois précédent: {{ os_data.previous }}">
+                            ({{ '%+d'|format(os_data.difference) }}) {{ os_data.trend }}
+                        </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="text-align:center;">Aucune donnée d'inventaire OS de production disponible pour cette période.</p>
+        {% endif %}
+    </div>
+
+    <div class="percentage-split-container">
+        {% if prod_percentage_split_data and prod_percentage_split_data.total_vms_current > 0 %}
+            <div class="os-split-block">
+                <img src="{{ url_for('static', filename='images/windows_logo.png') }}" alt="Logo Microsoft Windows" class="logo-split">
+                <span class="percentage">{{ "%.1f"|format(prod_percentage_split_data.microsoft.current_percentage) }}%</span>
+                <span class="trend" title="Mois précédent: {{ '%.1f'|format(prod_percentage_split_data.microsoft.current_percentage - prod_percentage_split_data.microsoft.diff_percentage) }}%">
+                  ({{ '%+.1f'|format(prod_percentage_split_data.microsoft.diff_percentage) }}%) {{ prod_percentage_split_data.microsoft.trend }}
+                </span>
+                <div class="vm-count">{{ prod_percentage_split_data.microsoft.current_count }} VM Microsoft (Prod)</div>
+            </div>
+            <div class="os-split-block">
+                <img src="{{ url_for('static', filename='images/linux_logo.png') }}" alt="Logo Linux" class="logo-split">
+                <span class="percentage">{{ "%.1f"|format(prod_percentage_split_data.linux.current_percentage) }}%</span>
+                <span class="trend" title="Mois précédent: {{ '%.1f'|format(prod_percentage_split_data.linux.current_percentage - prod_percentage_split_data.linux.diff_percentage) }}%">
+                  ({{ '%+.1f'|format(prod_percentage_split_data.linux.diff_percentage) }}%) {{ prod_percentage_split_data.linux.trend }}
+                </span>
+                <div class="vm-count">{{ prod_percentage_split_data.linux.current_count }} VM Linux (Prod)</div>
+            </div>
+        {% else %}
+        <p style="text-align:center;">Données de répartition % MS/Linux (Prod) non disponibles.</p>
+        {% endif %}
+    </div>
+    {% if prod_percentage_split_data and prod_percentage_split_data.total_vms_current > 0 %}
+    <p style="text-align:center; font-size:0.9em; color: #777;">
+        Basé sur un total de {{ prod_percentage_split_data.total_vms_current }} VM de production identifiées pour la période.
+    </p>
+    {% endif %}
+
+<h3 class="subsection-title">Synthèse Globale du Support des OS (Production)
+    <div class="summary-table-container">
+        {% if global_os_support_table_data %}
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Système d'Exploitation</th>
+                    <th>Nombre de Serveurs</th>
+                    <th>Date de Fin de Support</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in global_os_support_table_data %}
+                <tr class="{% if item.support_status == 'unsupported' %}unsupported-os-row
+                           {% elif item.support_status == 'approaching_eol' %}approaching-eol-row
+                           {% elif item.support_status == 'well_supported' %}well-supported-os-row
+                           {% endif %}">
+                    <td>
+                        {{ item.os_name }}
+                        {# Afficher un tag visuel en plus de la couleur de la ligne #}
+                        {% if item.support_status == 'unsupported' %}
+                            <span class="eol-tag unsupported-os-tag">(Obsolète)</span>
+                        {% elif item.support_status == 'approaching_eol' %}
+                            <span class="eol-tag approaching-eol-tag">(Fin de support proche)</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ item.current_count }}
+                        <span class="trend-value" title="Mois précédent: {{ item.previous }}">
+                            ({{ '%+d'|format(item.difference) }}) {{ item.trend }}
+                        </span>
+                    </td>
+                    <td>
+                        {{ item.eol_date_str }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="text-align:center;">Aucune donnée disponible pour la synthèse du support des OS.</p>
+        {% endif %}
+    </div>
+
+<h3 class="subsection-title">Nouvelles Machines Virtuelles Créées</h3>
+<div class="summary-table-container">
+    {% if newly_created_vms_list %}
+    <table class="summary-table">
+        <thead><tr><th>Nom VM</th><th>Collectivité</th><th>Usage</th><th>Type</th><th>Date Création</th></tr></thead>
+        <tbody>
+        {% for vm in newly_created_vms_list %}
+        <tr><td>{{ vm.vm_name }}</td><td>{{ vm.entity }}</td><td>{{ vm.usage_description }}</td><td>{{ vm.vm_type }}</td><td>{% if vm.creation_date_str %}{% set dt = vm.creation_date_str.split('-') %}{{ dt[2] }}/{{ dt[1] }}/{{ dt[0] }}{% else %}N/A{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}<p style="text-align:center;">Aucune nouvelle VM pour cette période de rapport.</p>{% endif %}
+</div>
+
+<h3 class="subsection-title">Vue d'ensemble du Stockage</h3>
+<div class="charts-group-container">
+    <div class="chart-section" style="max-width: 700px;">
+	{#<button class="export-chart-btn" data-chart-id="principalStorageUsageGroupedBarChart" data-chart-name="Stat_Stockage">Télécharger</button>#}
+        {% if storage_chart_data and storage_chart_data.labels and storage_chart_data.datasets %}
+            <div class="chart-canvas-container" style="height:400px;">
+                <canvas id="principalStorageUsageGroupedBarChart"></canvas>
+            </div>
+            <p class="total-display" style="text-align: center; margin-top:15px; font-size: 1.5em;">
+                Volume total configuré : <strong>{{ "%.1f"|format(overall_configured_storage_tb) }} To</strong>
+            </p>
+        {% else %}
+            <p style="text-align:center;">Aucune donnée de stockage disponible.</p>
+        {% endif %}
+    </div>
+</div>
+
+<h4 style="text-align:center; margin-top:25px; margin-bottom:15px; font-size: 1.1em;">Évolution du Stockage (6 derniers mois)</h4>
+<div class="charts-group-container">
+    <div class="chart-section">
+        {#<button class="export-chart-btn" data-chart-id="storageEvolutionVilleChart" data-chart-name="Evolution_Stockage_Ville">Télécharger</button>#}
+        <h4 style="font-size: 1.1em;">Ville</h4>
+        {% if storage_evolution_ville_data and storage_evolution_ville_data.labels %}
+            <div class="chart-canvas-container" style="height:300px;">
+                <canvas id="storageEvolutionVilleChart"></canvas>
+            </div>
+        {% else %}
+            <p>Aucune donnée d'évolution de stockage disponible pour Ville.</p>
+        {% endif %}
+    </div>
+    <div class="chart-section">
+        {#<button class="export-chart-btn" data-chart-id="storageEvolutionAggloChart" data-chart-name="Evolution_Stockage_Agglo">Télécharger</button>#}
+        <h4 style="font-size: 1.1em;">Agglomération</h4>
+        {% if storage_evolution_agglo_data and storage_evolution_agglo_data.labels %}
+            <div class="chart-canvas-container" style="height:300px;">
+                <canvas id="storageEvolutionAggloChart"></canvas>
+            </div>
+        {% else %}
+            <p>Aucune donnée d'évolution de stockage disponible pour Agglomération.</p>
+        {% endif %}
+    </div>
+</div>
+
+{# =========================================================== #}
+{# JAVASCRIPT POUR INITIALISER TOUS LES GRAPHIQUES DE CETTE PAGE #}
+{# =========================================================== #}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // --- Plugin pour le texte au centre des Doughnuts ---
+    const doughnutTextPlugin = {
+        id: 'doughnutText',
+        afterDraw: (chart, args, options) => {
+            if (chart.config.type !== 'doughnut') return; 
+            const { ctx, chartArea } = chart;
+            if (!chartArea) return; 
+            const textLine1 = options.textLine1 || ''; 
+            const textLine2 = options.textLine2 || '';
+            ctx.save();
+            ctx.textAlign = 'center'; 
+            ctx.textBaseline = 'middle';
+            const textX = chartArea.left + chartArea.width / 2; 
+            const textY = chartArea.top + chartArea.height / 2;
+            if (textLine1 && textLine2) {
+                ctx.font = options.fontLine1 || 'bold 1em sans-serif';
+                ctx.fillStyle = options.colorLine1 || '#555555';
+                ctx.fillText(textLine1, textX, textY - 10);
+                ctx.font = options.fontLine2 || 'bold 1.2em sans-serif';
+                ctx.fillStyle = options.colorLine2 || '#000000';
+                ctx.fillText(textLine2, textX, textY + 12);
+            }
+            ctx.restore();
+        }
+    };
+    try { Chart.register(doughnutTextPlugin); } catch(e) { console.warn("Plugin doughnutText déjà enregistré."); }
+
+    // --- Fonction d'aide pour initialiser les graphiques de manière propre et sûre ---
+    function initChart(canvasId, chartConfig) {
+        const ctx = document.getElementById(canvasId);
+        if (ctx && chartConfig && chartConfig.data && chartConfig.data.labels && chartConfig.data.labels.length > 0) {
+            try {
+                new Chart(ctx.getContext('2d'), chartConfig);
+            } catch (e) {
+                console.error(`Erreur d'initialisation pour le graphique #${canvasId}:`, e);
+            }
+        }
+    }
+
+    // ===================================================================
+    // INITIALISATION DE TOUS LES GRAPHIQUES POUR LE DASHBOARD PRINCIPAL
+    // ===================================================================
+
+    // --- Graphiques Ticketing ---
+    const dataVilleCatTicketing = {{ data_ville_categories | tojson }};
+    initChart('principalTicketingVilleCategoriesChart', {
+        type: 'doughnut',
+        data: { labels: dataVilleCatTicketing.chart_labels, datasets: [{ data: dataVilleCatTicketing.chart_values, backgroundColor: dataVilleCatTicketing.chart_colors, borderColor: '#fff', borderWidth: 2 }] },
+        options: { responsive: true, plugins: { legend: { display: false }, doughnutText: { textLine1: 'Ville', textLine2: dataVilleCatTicketing.total_tickets.toString() }, datalabels: { display: false } } }
+    });
+    
+    const dataAggloCatTicketing = {{ data_agglo_categories | tojson }};
+    initChart('principalTicketingAggloCategoriesChart', {
+        type: 'doughnut',
+        data: { labels: dataAggloCatTicketing.chart_labels, datasets: [{ data: dataAggloCatTicketing.chart_values, backgroundColor: dataAggloCatTicketing.chart_colors, borderColor: '#fff', borderWidth: 2 }] },
+        options: { responsive: true, plugins: { legend: { display: false }, doughnutText: { textLine1: 'Agglomération', textLine2: dataAggloCatTicketing.total_tickets.toString() }, datalabels: { display: false } } }
+    });
+
+    initChart('principalTicketingVilleEvolutionChart', {type: 'line', data: {{ evolution_ville_data_ticketing | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}, plugins: {legend: {position: 'top'}}}});
+    initChart('principalTicketingAggloEvolutionChart', {type: 'line', data: {{ evolution_agglo_data_ticketing | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}, plugins: {legend: {position: 'top'}}}});
+
+    // --- Graphiques Infrastructure : Comptes AD ---
+    initChart('principalAdVilleEvolutionChart', {type: 'line', data: {{ ad_ville_line_chart_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}, plugins: {legend: {display: false}}}});
+    initChart('principalAdAggloEvolutionChart', {type: 'line', data: {{ ad_agglo_line_chart_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}, plugins: {legend: {display: false}}}});
+    
+    // --- Graphiques Infrastructure : Exchange ---
+    initChart('principalExchangeVilleEvolutionChart', {type: 'line', data: {{ evolution_exchange_ville_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {yNbre: {type: 'linear', display: true, position: 'left', title: {display: true, text: 'Nombre de Boîtes'}}, yVolume: {type: 'linear', display: true, position: 'right', title: {display: true, text: 'Volume (Go)'}, grid: {drawOnChartArea: false}}}, plugins: {legend: {position: 'top'}}}});
+    initChart('principalExchangeAggloEvolutionChart', {type: 'line', data: {{ evolution_exchange_agglo_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, scales: {yNbre: {type: 'linear', display: true, position: 'left', title: {display: true, text: 'Nombre de Boîtes'}}, yVolume: {type: 'linear', display: true, position: 'right', title: {display: true, text: 'Volume (Go)'}, grid: {drawOnChartArea: false}}}, plugins: {legend: {position: 'top'}}}});
+
+    // --- Graphiques d'évolution des Postes de Travail ---
+    const workstationEvoData = {{ workstation_evolution_data | tojson }};
+
+    if (workstationEvoData.ville) {
+        initChart('wsvilleWin10Chart', {type: 'line', data: workstationEvoData.ville.win10, options: {responsive:true, maintainAspectRatio:false, scales:{y:{beginAtZero:true}}, plugins:{legend:{position:'top'}}}});
+        initChart('wsvilleWin11Chart', {type: 'line', data: workstationEvoData.ville.win11, options: {responsive:true, maintainAspectRatio:false, scales:{y:{beginAtZero:true}}, plugins:{legend:{position:'top'}}}});
+    }
+    if (workstationEvoData.agglomeration) {
+        initChart('wsagglomerationWin10Chart', {type: 'line', data: workstationEvoData.agglomeration.win10, options: {responsive:true, maintainAspectRatio:false, scales:{y:{beginAtZero:true}}, plugins:{legend:{position:'top'}}}});
+        initChart('wsagglomerationWin11Chart', {type: 'line', data: workstationEvoData.agglomeration.win11, options: {responsive:true, maintainAspectRatio:false, scales:{y:{beginAtZero:true}}, plugins:{legend:{position:'top'}}}});
+    }
+	
+	// --- Graphiques Infrastructure Virtuelle ---
+    const vmProdData = {{ vm_prod_doughnut_data | tojson }};
+    initChart('vmProdDoughnutChart', {type: 'doughnut', data: {labels: vmProdData.labels, datasets: [{data: vmProdData.values, backgroundColor: vmProdData.colors, borderColor: '#fff', borderWidth: 2}]}, options: {responsive: true, plugins: {legend: {display: false}, doughnutText: {textLine1: `Total Prod : ${vmProdData.total_current_prod_vms}`, textLine2: vmProdData.trend_total_prod_vms, fontLine1: 'bold 1em Arial, sans-serif', colorLine1: '#555', fontLine2: 'bold 1.2em Arial, sans-serif', colorLine2: vmProdData.difference_total_prod_vms < 0 ? 'red' : (vmProdData.difference_total_prod_vms > 0 ? 'green' : '#6c757d')}, datalabels: {formatter: (v, c) => [c.chart.data.labels[c.dataIndex], v.toString()], color: '#000', textAlign: 'center', font: {weight: 'bold', size: 10}}}}});
+    
+    initChart('vmTypeStackedBarChart', {type: 'bar', data: {{ vm_type_stacked_bar_data | tojson }}, options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {mode: 'index', intersect: false}}, scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true}}}});
+    
+    const storageData = {{ storage_chart_data | tojson }};
+    // Condition corrigée ici : utiliser 'storageData' au lieu de 'storage_chart_data'
+    if (storageData && storageData.labels && storageData.datasets.length === 2 && storageData.datasets.every(ds => ds.data) && storageData.datasets.every(ds => ds.trend_info)) {
+        initChart('principalStorageUsageGroupedBarChart', {
+            type: 'bar', 
+            data: storageData, 
+            options: {
+                responsive: true, maintainAspectRatio: false, 
+                plugins: {
+                    legend: {position: 'top'},
+                    tooltip: {mode: 'index', intersect: false, callbacks:{label: function(c){let l=c.dataset.label||'';if(l){l+=': ';}if(c.parsed.y!==null){l+=c.parsed.y+' Go';}if(c.dataset.trend_info&&c.dataset.trend_info[c.dataIndex]){const ti=c.dataset.trend_info[c.dataIndex];const dt=ti.diff>0?`+${ti.diff}`:ti.diff.toString();l+=` (N-1: ${ti.previous} Go, Diff: ${dt} ${ti.trend})`;}return l;}}},
+                    datalabels: {rotation: -45, color: '#333', font: {weight: 'bold', size: 9}, formatter: function(v,c){const li=[v+' Go'];if(c.dataset.trend_info&&c.dataset.trend_info[c.dataIndex]){const ti=c.dataset.trend_info[c.dataIndex];const dt=ti.diff>0?`+${ti.diff}`:ti.diff.toString();li.push(`(${dt}) ${ti.trend}`);}return li;}, align: 'center', anchor: 'center'}
+                }, 
+                scales: {x: {}, y: {beginAtZero: true, title: {display: true, text: 'Taille en Go'}}}
+            }
+        });
+    }
+
+	// --- NOUVEAU : Initialisation pour les graphiques d'évolution du stockage ---
+    const storageEvoVilleData = {{ storage_evolution_ville_data | tojson }};
+    initChart('storageEvolutionVilleChart', {
+        type: 'line', 
+        data: storageEvoVilleData, 
+        options: {
+            responsive: true, 
+            maintainAspectRatio: false, 
+            scales: {y: {beginAtZero: true, title: {display: true, text: 'Taille en Go'}}}, 
+            plugins: {legend: {position: 'top'}}
+        }
+    });
+
+    const storageEvoAggloData = {{ storage_evolution_agglo_data | tojson }};
+    initChart('storageEvolutionAggloChart', {
+        type: 'line', 
+        data: storageEvoAggloData, 
+        options: {
+            responsive: true, 
+            maintainAspectRatio: false, 
+            scales: {y: {beginAtZero: true, title: {display: true, text: 'Taille en Go'}}}, 
+            plugins: {legend: {position: 'top'}}
+        }
+    });
+	
+	// --- Logique pour le bouton du rapport d'activités ---
+        const reportBtn = document.getElementById('showActivityReportBtn');
+        if (reportBtn) {
+            reportBtn.addEventListener('click', function() {
+                // Récupérer la période sélectionnée depuis le filtre global de la sidebar
+                const year = document.getElementById('sidebar_year').value;
+                const month = document.getElementById('sidebar_month').value;
+                
+                // Appeler notre nouvelle route pour récupérer le HTML du rapport
+                fetch(`/reports/activities_kanban?year=${year}&month=${month}`)
+                    .then(response => response.text())
+                    .then(html => {
+                        // Afficher le HTML récupéré dans une grande fenêtre modale SweetAlert2
+                        Swal.fire({
+                            title: `Rapport d'Activités pour ${month}/${year}`,
+                            html: html,
+                            width: '95%', // Utiliser une grande partie de l'écran
+                            showCloseButton: true,
+                            showConfirmButton: false, // Pas besoin d'un bouton "OK"
+                            customClass: {
+                                container: 'swal2-wide-container' // Classe pour d'éventuels styles
+                            }
+                        });
+                    })
+                    .catch(error => console.error('Erreur lors du chargement du rapport:', error));
+            });
+        };
+		
+	
+    // ===================================================================
+    // LOGIQUE POUR LES BOUTONS DE TÉLÉCHARGEMENT DE GRAPHIQUES
+    // ===================================================================
+    document.querySelectorAll('.export-chart-btn').forEach(button => {
+        button.addEventListener('click', function(event) {
+            event.preventDefault();
+            
+            const chartId = this.dataset.chartId;
+            const chartName = this.dataset.chartName || 'graphique';
+            const canvas = document.getElementById(chartId);
+
+            if (!canvas) {
+                console.error("Canvas non trouvé pour l'export :", chartId);
+                return;
+            }
+
+            // Créer un canvas temporaire avec fond blanc pour l'export
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            tempCtx.fillStyle = '#FFFFFF';
+            tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+            tempCtx.drawImage(canvas, 0, 0);
+
+            // Créer le lien de téléchargement
+            const link = document.createElement('a');
+            const year = {{ global_selected_year }};
+            const month = {{ global_selected_month }};
+            link.download = `${chartName}_${year}-${String(month).padStart(2, '0')}.png`;
+            link.href = tempCanvas.toDataURL('image/png');
+            link.click();
+        });
+    });
+
+});
+</script>
+{% endblock %}

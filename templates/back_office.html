@@ -1,0 +1,474 @@
+{% extends "layout.html" %}
+
+{% block page_content %}
+<h1 class="page-header">{{ title }}</h1>
+
+{# =========================================================== #}
+{# SECTION 1 : TÉLÉVERSEMENT DES FICHIERS EXCEL                #}
+{# =========================================================== #}
+<div class="upload-section" style="padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+    <h2 style="margin-top:0; margin-bottom: 15px; font-size: 1.4em; color: #34495e;">Téléversement des Fichiers Excel</h2>
+    <p style="margin-bottom: 15px; font-size: 0.95em; color: #555;">Sélectionnez un ou plusieurs fichiers d'indicateurs à traiter. Le système identifiera automatiquement chaque fichier et intégrera les données correspondantes.</p>
+    
+    <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}" enctype="multipart/form-data">
+        <div>
+            <input type="file" name="fichiers_excel" multiple style="font-size: 1em; padding: 5px;">
+        </div>
+        <div style="margin-top: 20px;">
+            <button type="submit" style="padding: 10px 18px; background-color: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; font-weight: bold;">
+                Lancer le Traitement
+            </button>
+        </div>
+    </form>
+</div>
+
+<hr style="margin: 40px 0; border: 0; border-top: 1px solid #ddd;">
+
+{# =========================================================== #}
+{# SECTION 2 : GESTION DE L'ACTIVITÉ                           #}
+{# =========================================================== #}
+<div class="activity-tracking-section">
+    <h2>Suivi des Activités du Service</h2>
+
+    <div style="padding:15px; border: 1px solid #ccc; border-radius: 5px; background-color: #fdfdfd; margin-top: 20px;">
+        <h3>Ajouter une nouvelle activité</h3>
+        <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}">
+            <div style="margin-bottom: 10px;">
+                <label for="description">Description de la tâche :</label><br>
+                <textarea name="description" id="description" rows="3" required style="width: 100%; padding: 8px;"></textarea>
+            </div>
+            <div style="display: flex; gap: 20px; margin-bottom: 10px;">
+                <div style="flex: 1;"><label for="entity">Entité :</label><br><select name="entity" id="entity" required style="width: 100%; padding: 8px;"><option value="Ville/Agglo" selected>Ville/Agglo</option><option value="Ville">Ville</option><option value="Agglo">Agglo</option></select></div>
+                <div style="flex: 1;"><label for="date_debut">Date de début :</label><br><input type="date" name="date_debut" id="date_debut" value="{{ today_date }}" required style="width: 100%; padding: 8px;"></div>
+                <div style="flex: 1;"><label for="statut_initial">Statut initial :</label><br><select name="statut_initial" id="statut_initial" required style="width: 100%; padding: 8px;"><option value="A l'étude" selected>A l'étude</option><option value="En cours">En cours</option></select></div>
+                <div style="flex: 1;">
+                    <label for="progress_percentage">Progression :</label><br>
+                    <select name="progress_percentage" id="progress_percentage" required style="width: 100%; padding: 8px;">
+                        <option value="0" selected>0%</option><option value="25">25%</option><option value="50">50%</option><option value="75">75%</option><option value="100">100%</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-bottom: 15px;"><label for="observations">Observations (optionnel) :</label><br><textarea name="observations" id="observations" rows="3" style="width: 100%; padding: 8px;"></textarea></div>
+            <button type="submit" name="submit_new_activity" value="add_activity" style="padding: 10px 15px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">Ajouter l'activité</button>
+        </form>
+    </div>
+
+    <div style="margin-top: 30px;">
+        <h3>Activités en cours et à l'étude</h3>
+		
+		<div style="margin: 20px 0; padding: 15px; background-color: #f8f9fa; border-radius: 5px; border: 1px solid #ddd;">
+            <label for="activitySearchInput" style="font-weight: bold; display: block; margin-bottom: 5px;">🔎 Rechercher une activité :</label>
+            <input type="search" id="activitySearchInput" placeholder="Tapez un mot-clé de la description..." style="width: 100%; padding: 10px; font-size: 1em; border: 1px solid #ccc; border-radius: 4px;">
+        </div>
+        
+        <h4>A l'étude</h4>
+        {% if activites_a_letude %}
+            {% for activite in activites_a_letude %}
+            <div class="activity-card">
+                <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}">
+                    <input type="hidden" name="submit_update_activity" value="{{ activite.id }}">
+                    <div class="card-header"><label>Description</label><textarea name="description_{{ activite.id }}" rows="2">{{ activite.description }}</textarea></div>
+                    <div class="card-start-date">Début : {{ activite.date_debut | format_date_fr }}</div>
+                    <div class="card-body">
+                        <div class="form-group"><label>Entité</label><select name="entity_{{ activite.id }}"><option value="Ville/Agglo" {% if activite.entity == 'Ville/Agglo' %}selected{% endif %}>Ville/Agglo</option><option value="Ville" {% if activite.entity == 'Ville' %}selected{% endif %}>Ville</option><option value="Agglo" {% if activite.entity == 'Agglo' %}selected{% endif %}>Agglo</option></select></div>
+                        <div class="form-group"><label>Statut</label><select name="statut_{{ activite.id }}"><option value="A l'étude" selected>A l'étude</option><option value="En cours">En cours</option><option value="Terminé">Terminé</option></select></div>
+                        
+                        <div class="form-group"><label>Progression</label>
+                            <select name="progress_percentage_{{ activite.id }}">
+                                <option value="0" {% if activite.progress_percentage == 0 %}selected{% endif %}>0%</option>
+                                <option value="25" {% if activite.progress_percentage == 25 %}selected{% endif %}>25%</option>
+                                <option value="50" {% if activite.progress_percentage == 50 %}selected{% endif %}>50%</option>
+                                <option value="75" {% if activite.progress_percentage == 75 %}selected{% endif %}>75%</option>
+                                <option value="100" {% if activite.progress_percentage == 100 %}selected{% endif %}>100%</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group"><label>Date Fin</label><input type="date" name="date_fin_{{ activite.id }}" value="{{ activite.date_fin or '' }}"></div>
+                        <div class="form-group motif"><label>Motif Fin</label><input type="text" name="motif_fin_{{ activite.id }}" value="{{ activite.motif_fin or '' }}"></div>
+                        <div class="form-group observations"><label>Observations</label><textarea name="observations_{{ activite.id }}" rows="2">{{ activite.observations | default('', true) }}</textarea></div>
+                    </div>
+                    <div class="card-footer">
+                        <button type="button" class="btn-delete" data-form-id="delete-form-{{ activite.id }}" data-description="{{ activite.description }}" onclick="confirmDelete(this)" title="Supprimer l'activité">🗑️</button>
+                        <button type="submit" class="btn-update">Mettre à jour</button>
+                    </div>
+                </form>
+                <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}" id="delete-form-{{ activite.id }}" style="display: none;">
+                    <input type="hidden" name="activity_id_to_delete" value="{{ activite.id }}">
+                    <input type="hidden" name="submit_delete_activity" value="delete">
+                </form>
+            </div>
+            {% endfor %}
+        {% else %}<p>Aucune activité à l'étude.</p>{% endif %}
+
+        <h4 style="margin-top:20px;">En cours</h4>
+        {% if activites_en_cours %}
+            {% for activite in activites_en_cours %}
+            <div class="activity-card">
+                <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}">
+                    <input type="hidden" name="submit_update_activity" value="{{ activite.id }}">
+                    <div class="card-header"><label>Description</label><textarea name="description_{{ activite.id }}" rows="2">{{ activite.description }}</textarea></div>
+                    <div class="card-start-date">Début : {{ activite.date_debut | format_date_fr }}</div>
+                    <div class="card-body">
+                        <div class="form-group"><label>Entité</label><select name="entity_{{ activite.id }}"><option value="Ville/Agglo" {% if activite.entity == 'Ville/Agglo' %}selected{% endif %}>Ville/Agglo</option><option value="Ville" {% if activite.entity == 'Ville' %}selected{% endif %}>Ville</option><option value="Agglo" {% if activite.entity == 'Agglo' %}selected{% endif %}>Agglo</option></select></div>
+                        <div class="form-group"><label>Statut</label><select name="statut_{{ activite.id }}"><option value="En cours" selected>En cours</option><option value="Terminé">Terminé</option></select></div>
+                        
+                        <div class="form-group"><label>Progression</label>
+                            <select name="progress_percentage_{{ activite.id }}">
+                                <option value="0" {% if activite.progress_percentage == 0 %}selected{% endif %}>0%</option>
+                                <option value="25" {% if activite.progress_percentage == 25 %}selected{% endif %}>25%</option>
+                                <option value="50" {% if activite.progress_percentage == 50 %}selected{% endif %}>50%</option>
+                                <option value="75" {% if activite.progress_percentage == 75 %}selected{% endif %}>75%</option>
+                                <option value="100" {% if activite.progress_percentage == 100 %}selected{% endif %}>100%</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group"><label>Date Fin</label><input type="date" name="date_fin_{{ activite.id }}" value="{{ activite.date_fin or '' }}"></div>
+                        <div class="form-group motif"><label>Motif Fin</label><input type="text" name="motif_fin_{{ activite.id }}" value="{{ activite.motif_fin or '' }}" disabled title="Non requis pour 'En cours' -> 'Terminé'"></div>
+                        <div class="form-group observations"><label>Observations</label><textarea name="observations_{{ activite.id }}" rows="2">{{ activite.observations | default('', true) }}</textarea></div>
+                    </div>
+                    <div class="card-footer">
+                        <button type="button" class="btn-delete" data-form-id="delete-form-{{ activite.id }}" data-description="{{ activite.description }}" onclick="confirmDelete(this)" title="Supprimer l'activité">🗑️</button>
+                        <button type="submit" class="btn-update">Mettre à jour</button>
+                    </div>
+                </form>
+                <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}" id="delete-form-{{ activite.id }}" style="display: none;">
+                    <input type="hidden" name="activity_id_to_delete" value="{{ activite.id }}">
+                    <input type="hidden" name="submit_delete_activity" value="delete">
+                </form>
+            </div>
+            {% endfor %}
+        {% else %}<p>Aucune activité en cours.</p>{% endif %}
+    </div>
+
+    <h3 style="margin-top:30px;">Historique des activités terminées</h3>
+    {% if activites_terminees %}
+    <table class="summary-table" style="font-size: 0.9em;">
+        <thead><tr><th style="width: 30%;">Description</th><th>Entité</th><th>Début</th><th>Fin</th><th>Motif de Fin</th><th>Observations</th><th style="width: 5%;">Action</th></tr></thead>
+        <tbody>
+            {% for activite in activites_terminees %}
+            <tr>
+                <td style="text-align:left;">{{ activite.description }}</td>
+                <td>{{ activite.entity }}</td>
+                <td>
+					{% if activite.date_debut %}
+						{% set dt = activite.date_debut.split('-') %}
+						{{ dt[2] }}-{{ dt[1] }}-{{ dt[0] }}
+					{% endif %}
+				</td>
+				<td>
+					{% if activite.date_fin %}
+						{% set dt = activite.date_fin.split('-') %}
+						{{ dt[2] }}-{{ dt[1] }}-{{ dt[0] }}
+					{% endif %}
+				</td>
+                <td style="text-align:left;">{{ activite.motif_fin | default('-', true) }}</td>
+                <td style="text-align:left;">{{ activite.observations | default('-', true) }}</td>
+                <td style="text-align:center;">
+                    <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}" id="delete-form-{{ activite.id }}" style="display: none;">
+                        <input type="hidden" name="activity_id_to_delete" value="{{ activite.id }}">
+                        <input type="hidden" name="submit_delete_activity" value="delete">
+                    </form>
+                    <button type="button" class="btn-delete" data-form-id="delete-form-{{ activite.id }}" data-description="{{ activite.description }}" onclick="confirmDelete(this)" title="Supprimer l'activité">🗑️</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p>Aucune activité terminée récemment.</p>
+    {% endif %}
+</div>
+
+<hr style="margin: 40px 0; border: 0; border-top: 1px solid #ddd;">
+
+{# =========================================================== #}
+{# SECTION : GESTION DES INCIDENTS                             #}
+{# =========================================================== #}
+    <div class="incident-management-section">
+        <h2>Gestion des Incidents Impactants</h2>
+
+        <div style="padding:15px; border: 1px solid #ccc; border-radius: 5px; background-color: #fdfdfd; margin-top: 20px;">
+            <h3>Ajouter un nouvel incident</h3>
+            <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}">
+                <div style="margin-bottom: 10px;">
+                    <label for="evenement">Évènement :</label><br>
+                    <input type="text" name="evenement" required style="width: 100%; padding: 8px;">
+                </div>
+                <div style="display: flex; gap: 20px; margin-bottom: 10px;">
+                    <div style="flex: 1;"><label>Date :</label><br><input type="date" name="date_incident" value="{{ today_date }}" required style="width: 100%; padding: 8px;"></div>
+                    <div style="flex: 1;"><label>Durée d'indisponibilité (HH:MM) :</label><br><input type="time" name="duree_indisponibilite" style="width: 100%; padding: 8px;"></div>
+                    <div style="flex: 1;"><label>Programmé :</label><br><select name="est_programme" required style="width: 100%; padding: 8px;"><option value="Non" selected>Non</option><option value="Oui">Oui</option></select></div>
+                </div>
+                <div style="display: flex; gap: 20px; margin-bottom: 15px;">
+                    <div style="flex: 2;"><label>Population impactée :</label><br><input type="text" name="population_impactee" style="width: 100%; padding: 8px;"></div>
+                    <div style="flex: 1;"><label>N° Ticket (optionnel) :</label><br><input type="number" name="ticket_numero" style="width: 100%; padding: 8px;"></div>
+                </div>
+                <button type="submit" name="submit_new_incident" value="add_incident" style="padding: 10px 15px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                    Ajouter l'incident
+                </button>
+            </form>
+        </div>
+
+		<div style="margin-top: 30px;">
+			<h3>Historique des incidents (cliquez sur une ligne pour modifier)</h3>
+			{% if incidents %}
+				<table class="summary-table" style="font-size: 0.9em; max-width: 2050px;">
+					<thead>
+						<tr>
+							<th style="width: 40%;">Évènement</th>
+							<th style="width: 5%;">Date</th>
+							<th style="width: 5%;">Durée Indispo.</th>
+							<th style="width: 5%;">Programmé</th>
+							<th style="width: 35%;">Population Impactée</th>
+							<th style="width: 5%;">N° Ticket</th>
+							<th style="width: 5%;">Action</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for incident in incidents %}
+						<tr style="cursor: pointer;" 
+							data-id="{{ incident.id }}"
+							data-evenement="{{ incident.evenement }}"
+							data-date-incident="{{ incident.date_incident }}"
+							data-duree="{{ incident.duree_indisponibilite or '' }}"
+							data-programme="{{ incident.est_programme }}"
+							data-population="{{ incident.population_impactee }}"
+							data-ticket="{{ incident.ticket_numero or '' }}"
+							onclick="openEditIncidentModal(this)"> {# L'appel est maintenant simple #}
+                        
+							<td style="text-align:left;">{{ incident.evenement }}</td>
+							<td>{{ incident.date_incident | format_date_fr }}</td>
+							<td>{{ incident.duree_indisponibilite }}</td>
+							<td>{{ incident.est_programme }}</td>
+							<td style="text-align:left;">{{ incident.population_impactee }}</td>
+							<td>{{ incident.ticket_numero }}</td>
+							<td style="text-align:center;">
+								<form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}" id="delete-incident-form-{{ incident.id }}" style="display: none;">
+									<input type="hidden" name="incident_id_to_delete" value="{{ incident.id }}">
+									<input type="hidden" name="submit_delete_incident" value="delete">
+								</form>
+								<button type="button" class="btn-delete" 
+										data-form-id="delete-incident-form-{{ incident.id }}" 
+										data-description="{{ incident.evenement }}" 
+										onclick="event.stopPropagation(); confirmDelete(this);" title="Supprimer l'incident">
+									🗑️
+								</button>
+							</td>
+						</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			{% else %}
+				<p>Aucun incident enregistré pour le moment.</p>
+			{% endif %}
+		</div>
+    </div>
+
+<hr style="margin: 40px 0; border: 0; border-top: 1px solid #ddd;">
+
+{# =========================================================== #}
+{# SECTION 3 : GESTION DES DATES DE FIN DE SUPPORT (EOL)       #}
+{# =========================================================== #}
+<div class="eol-management-section">
+    <h2 style="margin-top:0; margin-bottom: 20px; font-size: 1.4em; color: #34495e;">Gestion des Dates de Fin de Support (EOL) des OS</h2>
+    
+    <div style="display: flex; flex-wrap: wrap; gap: 30px;">
+        
+        <div style="flex: 1; min-width: 350px; padding:20px; border: 1px solid #ccc; border-radius: 8px; background-color: #fdfdfd;">
+            <h3>Ajouter / Mettre à jour une date EOL</h3>
+            <form method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}">
+                <div style="margin-bottom: 15px;">
+                    <label for="os_name_select" style="font-weight:bold; display:block; margin-bottom:5px;">Sélectionner un OS découvert :</label>
+                    <select name="os_name_select" id="os_name_select" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+                        <option value="">-- Sélectionner ou saisir manuellement --</option>
+                        {% for os_name in discovered_os_names %}
+                            <option value="{{ os_name }}">{{ os_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="os_name_manual" style="font-weight:bold; display:block; margin-bottom:5px;">Ou saisir/modifier le nom de l'OS (normalisé) :</label>
+                    <input type="text" name="os_name_manual" id="os_name_manual" placeholder="Ex: Windows Server 2016" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+                    <small style="color: #666;">Si ce champ est rempli, il a la priorité sur la sélection.</small>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="os_family" style="font-weight:bold; display:block; margin-bottom:5px;">Famille d'OS :</label>
+                    <select name="os_family" id="os_family" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+                        <option value="Windows" selected>Windows</option>
+                        <option value="Linux">Linux</option>
+                        <option value="Other">Autre</option>
+                    </select>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="eol_date" style="font-weight:bold; display:block; margin-bottom:5px;">Date EOL (AAAA-MM-JJ) :</label>
+                    <input type="date" name="eol_date" id="eol_date" required style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+                </div>
+                <div style="margin-bottom: 20px;">
+                    <label for="os_notes" style="font-weight:bold; display:block; margin-bottom:5px;">Notes (optionnel) :</label>
+                    <textarea name="os_notes" id="os_notes" rows="2" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;"></textarea>
+                </div>
+                <button type="submit" name="submit_eol_update" value="update_eol" style="padding: 10px 18px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; font-weight:bold;">
+                    Enregistrer la Date EOL
+                </button>
+            </form>
+        </div>
+
+        <div style="flex: 2; min-width: 400px;">
+            <h3 style="margin-top:0;">Dates EOL actuellement enregistrées</h3>
+            {% if current_eol_data %}
+                <table class="summary-table" style="max-width: 100%; font-size: 0.9em;">
+                    <thead>
+                        <tr>
+                            <th>Nom de l'OS (Normalisé)</th>
+                            <th>Famille</th>
+                            <th>Date EOL</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for eol_item in current_eol_data %}
+                            <tr>
+                                <td>{{ eol_item.os_name_normalized }}</td>
+                                <td>{{ eol_item.os_family }}</td>
+                                <td>{{ eol_item.eol_date }}</td>
+                                <td>{{ eol_item.user_notes | default('', true) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>Aucune date EOL enregistrée pour le moment.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+
+	
+
+    /**
+     * Affiche une boîte de dialogue de confirmation avant de soumettre un formulaire de suppression.
+     * @param {HTMLElement} buttonElement - Le bouton de suppression qui a été cliqué.
+     */
+	function confirmDelete(buttonElement) {
+        // Lire les données depuis les attributs data-* du bouton cliqué
+        const formId = buttonElement.dataset.formId;
+        const activityDescription = buttonElement.dataset.description;
+
+        if (typeof Swal === 'undefined') {
+            console.error("SweetAlert2 (Swal) n'est pas chargé !");
+            if (confirm(`Voulez-vous vraiment supprimer : '${activityDescription}' ?`)) {
+                document.getElementById(formId).submit();
+            }
+            return;
+        }
+
+        Swal.fire({
+            title: 'Êtes-vous sûr ?',
+            html: `L'activité suivante sera supprimée définitivement :<br><b>${activityDescription}</b>`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Oui, supprimer !',
+            cancelButtonText: 'Annuler'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(formId).submit();
+            }
+        });
+    }
+	
+	// FONCTION CORRIGÉE pour ouvrir la fenêtre de modification
+    function openEditIncidentModal(rowElement) {
+        // Lire les données depuis les attributs data-* de la ligne <tr> cliquée
+        const incident = {
+            id: rowElement.dataset.id,
+            evenement: rowElement.dataset.evenement,
+            date_incident: rowElement.dataset.dateIncident,
+            duree: rowElement.dataset.duree,
+            programme: rowElement.dataset.programme,
+            population: rowElement.dataset.population,
+            ticket: rowElement.dataset.ticket
+        };
+
+        Swal.fire({
+            title: 'Modifier l\'incident',
+            html: `
+                <form id="edit-incident-form" method="POST" action="{{ url_for('back_office_page', year=global_selected_year, month=global_selected_month) }}" style="text-align: left; padding: 1em;">
+                    <input type="hidden" name="incident_id" value="${incident.id}">
+                    <input type="hidden" name="submit_update_incident" value="update">
+                    
+                    <div style="margin-bottom: 1rem;"><label for="swal-evenement" style="display:block; text-align:left; font-weight:bold;">Évènement</label><input id="swal-evenement" name="evenement" class="swal2-input" value="${incident.evenement}"></div>
+                    <div style="margin-bottom: 1rem;"><label for="swal-date" style="display:block; text-align:left; font-weight:bold;">Date</label><input id="swal-date" name="date_incident" type="date" class="swal2-input" value="${incident.date_incident}"></div>
+                    <div style="margin-bottom: 1rem;"><label for="swal-duree" style="display:block; text-align:left; font-weight:bold;">Durée (HH:MM)</label><input id="swal-duree" name="duree_indisponibilite" type="time" class="swal2-input" value="${incident.duree}"></div>
+                    <div style="margin-bottom: 1rem;"><label for="swal-programme" style="display:block; text-align:left; font-weight:bold;">Programmé</label><select id="swal-programme" name="est_programme" class="swal2-input"><option value="Oui" ${incident.programme === 'Oui' ? 'selected' : ''}>Oui</option><option value="Non" ${incident.programme === 'Non' ? 'selected' : ''}>Non</option></select></div>
+                    <div style="margin-bottom: 1rem;"><label for="swal-population" style="display:block; text-align:left; font-weight:bold;">Population Impactée</label><input id="swal-population" name="population_impactee" class="swal2-input" value="${incident.population}"></div>
+                    <div style="margin-bottom: 1rem;"><label for="swal-ticket" style="display:block; text-align:left; font-weight:bold;">N° Ticket</label><input id="swal-ticket" name="ticket_numero" type="number" class="swal2-input" value="${incident.ticket}"></div>
+                </form>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Enregistrer les modifications',
+            cancelButtonText: 'Annuler',
+            focusConfirm: false, // Empêche le focus automatique qui peut être gênant
+            preConfirm: () => {
+                document.getElementById('edit-incident-form').submit();
+            }
+        });
+    }
+	
+	// NOUVELLE FONCTION pour gérer l'accordéon
+    function toggleActivity(headerElement) {
+        const currentCard = headerElement.closest('.activity-card.is-collapsible');
+        if (!currentCard) return;
+
+        // Chercher s'il y a une autre carte déjà ouverte
+        const currentlyOpenCard = document.querySelector('.activity-card.is-collapsible.active');
+        
+        // Si une autre carte est ouverte et que ce n'est pas celle sur laquelle on a cliqué, on la ferme
+        if (currentlyOpenCard && currentlyOpenCard !== currentCard) {
+            currentlyOpenCard.classList.remove('active');
+        }
+
+        // Ensuite, on ouvre ou on ferme la carte sur laquelle on a cliqué
+        currentCard.classList.toggle('active');
+    }
+
+   
+	/**
+     * Active la logique de recherche en direct pour les cartes d'activité.
+     */
+    document.addEventListener('DOMContentLoaded', function() {
+        const searchInput = document.getElementById('activitySearchInput');
+        
+        // Sélectionne toutes les cartes d'activité (à la fois "A l'étude" et "En cours")
+        const activityCards = document.querySelectorAll('.activity-card'); 
+
+        if (searchInput) {
+            // Déclenche la recherche à chaque fois que l'utilisateur tape quelque chose
+            searchInput.addEventListener('input', function() {
+                const searchTerm = this.value.toLowerCase().trim();
+
+                // Parcourt chaque carte d'activité
+                activityCards.forEach(function(card) {
+                    const descriptionTextarea = card.querySelector('textarea[name^="description_"]');
+                    
+                    if (descriptionTextarea) {
+                        const description = descriptionTextarea.value.toLowerCase();
+                        
+                        // Si la description contient le terme de recherche, on affiche la carte
+                        if (description.includes(searchTerm)) {
+                            card.style.display = 'block';
+                        } else {
+                            // Sinon, on la masque
+                            card.style.display = 'none';
+                        }
+                    }
+                });
+            });
+        }
+    });
+</script>
+
+{% endblock %}

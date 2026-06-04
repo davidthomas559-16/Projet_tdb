@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }}</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 1.5cm; /* Marges de la page */
+            /* Vous pouvez ajouter des @top-center, @bottom-right pour les en-têtes/pieds de page plus tard */
+        }
+        body { 
+            font-family: Arial, sans-serif; /* Police simple pour PDF */
+            font-size: 10pt; /* Taille de police pour PDF */
+            color: #333;
+        }
+        h1 { font-size: 18pt; text-align: center; margin-bottom: 5pt; color: #2c3e50;}
+        h2 { font-size: 14pt; color: #2980b9; margin-top: 20pt; margin-bottom: 10pt; border-bottom: 1px solid #ccc; padding-bottom: 3pt;}
+        h3 { font-size: 12pt; color: #34495e; margin-top: 15pt; margin-bottom: 8pt; }
+        h4 { font-size: 10pt; color: #333; font-weight: bold; margin-bottom: 5pt; text-align: center;}
+
+        table.summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20pt;
+            font-size: 9pt;
+        }
+        table.summary-table th, table.summary-table td {
+            border: 1px solid #888; /* Bordures plus visibles pour PDF */
+            padding: 4pt 6pt;
+            text-align: center;
+            vertical-align: middle;
+        }
+        table.summary-table th {
+            background-color: #e0e0e0;
+            font-weight: bold;
+        }
+        table.summary-table td:first-child {
+            text-align: left;
+            font-weight: bold;
+        }
+        .trend-value { font-size: 0.9em; color: #555; white-space: nowrap; }
+        .percentage-split-container { /* Adapté pour PDF */
+            margin: 20pt 0; padding: 10pt; border: 1px solid #ccc; display: -pdf-table; width:100%; /* Pour que xhtml2pdf gère comme une table pour la disposition */
+        }
+        .os-split-block { /* Cellules de la "table" pour la disposition */
+            display: -pdf-table-cell; text-align: center; width: 50%; vertical-align: middle;
+        }
+        .os-split-block img.logo-split { width: 40px; height: 40px; margin-bottom: 5px; }
+        .os-split-block .percentage { font-size: 1.5em; font-weight: bold; display: block; }
+        .os-split-block .trend { font-size: 1em; font-weight: bold; }
+        .os-split-block .vm-count { font-size: 0.8em; color: #777; }
+
+        .placeholder-chart {
+            border: 1px dashed #ccc;
+            padding: 20px;
+            text-align: center;
+            color: #777;
+            margin: 15px 0;
+            font-style: italic;
+        }
+        .page-break { page-break-before: always; } /* Pour forcer un saut de page */
+        .footer-text { text-align: center; font-size: 8pt; color: #777; margin-top: 30pt; }
+    </style>
+</head>
+<body>
+    <h1>{{ title }}</h1>
+    <p style="text-align:center; font-size:9pt; margin-bottom:20pt;">Généré le: {{ generation_date }}</p>
+
+    <h2>Indicateurs Infrastructure Virtuelle</h2>
+
+    <h3>Répartition des Machines Virtuelles</h3>
+    <div class="placeholder-chart">[Graphique Anneau VM de Production : {{ vm_prod_doughnut_data.total_current_prod_vms }} VM Prod ({{ vm_prod_doughnut_data.difference_total_prod_vms }}) {{ vm_prod_doughnut_data.trend_total_prod_vms }}]</div>
+    <div class="placeholder-chart">[Histogramme Répartition VM par Type et Entité - Total {{ total_all_vms_for_stacked_bar }} VM]</div>
+
+    <h3>Répartition des Systèmes d'Exploitation</h3>
+    <h4>OS Microsoft</h4>
+    {% if ms_os_table_data %}
+        <table class="summary-table">
+            <thead><tr><th style="width: 40%;">Système d'Exploitation</th><th>Ville</th><th>Agglomération</th><th>Mutualisé</th></tr></thead>
+            <tbody>
+            {% for os_data in ms_os_table_data %}
+            <tr class="{% if os_data.support_status == 'unsupported' %}unsupported-os-row{% elif os_data.support_status == 'approaching_eol' %}approaching-eol-row{% elif os_data.support_status == 'well_supported' %}well-supported-os-row{% endif %}">
+                <td>{{ os_data.os_version }}{% if os_data.support_status == 'unsupported' %}<span class="eol-tag unsupported-os-tag"> (Non Supporté)</span>{% elif os_data.support_status == 'approaching_eol' %}<span class="eol-tag approaching-eol-tag"> (Support Bientôt Terminé)</span>{% endif %}</td>
+                <td>{{ os_data.ville.current }}{% if os_data.ville.current != os_data.ville.previous %}<span class="trend-value"> ({{ '%+d'|format(os_data.ville.difference) }}) {{ os_data.ville.trend }}</span>{% endif %}</td>
+                <td>{{ os_data.agglomeration.current }}{% if os_data.agglomeration.current != os_data.agglomeration.previous %}<span class="trend-value"> ({{ '%+d'|format(os_data.agglomeration.difference) }}) {{ os_data.agglomeration.trend }}</span>{% endif %}</td>
+                <td>{{ os_data.mutualisee.current }}{% if os_data.mutualisee.current != os_data.mutualisee.previous %}<span class="trend-value"> ({{ '%+d'|format(os_data.mutualisee.difference) }}) {{ os_data.mutualisee.trend }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}<p>Aucune donnée d'OS Microsoft.</p>{% endif %}
+    
+    <h4>Distributions Linux</h4>
+    {% if linux_distro_table_data %}
+        <table class="summary-table">
+            <thead><tr><th style="width: 40%;">Distribution Linux</th><th>Ville</th><th>Agglomération</th><th>Mutualisé</th></tr></thead>
+            <tbody>
+            {% for distro_data in linux_distro_table_data %}
+            <tr>
+                <td>{{ distro_data.distro_name }}</td>
+                <td>{{ distro_data.ville.current }}{% if distro_data.ville.current != distro_data.ville.previous %}<span class="trend-value"> ({{ '%+d'|format(distro_data.ville.difference) }}) {{ distro_data.ville.trend }}</span>{% endif %}</td>
+                <td>{{ distro_data.agglomeration.current }}{% if distro_data.agglomeration.current != distro_data.agglomeration.previous %}<span class="trend-value"> ({{ '%+d'|format(distro_data.agglomeration.difference) }}) {{ distro_data.agglomeration.trend }}</span>{% endif %}</td>
+                <td>{{ distro_data.mutualisee.current }}{% if distro_data.mutualisee.current != distro_data.mutualisee.previous %}<span class="trend-value"> ({{ '%+d'|format(distro_data.mutualisee.difference) }}) {{ distro_data.mutualisee.trend }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}<p>Aucune donnée de distribution Linux.</p>{% endif %}
+
+    <h4>Répartition Globale Microsoft vs. Linux</h4>
+    {% if percentage_split_data and percentage_split_data.total_os_vms_current > 0 %}
+    <div class="percentage-split-container">
+        <div class="os-split-block">
+            <img src="{{ url_for('static', filename='images/windows_logo.png', _external=True) }}" alt="MS" class="logo-split"> {# _external=True peut aider pour les chemins #}
+            <span class="percentage">{{ "%.1f"|format(percentage_split_data.microsoft.current_percentage) }}%</span>
+            <span class="trend">({{ '%+.1f'|format(percentage_split_data.microsoft.diff_percentage) }}%) {{ percentage_split_data.microsoft.trend }}</span>
+            <div class="vm-count">{{ percentage_split_data.microsoft.current_count }} VM Microsoft</div>
+        </div>
+        <div class="os-split-block">
+            <img src="{{ url_for('static', filename='images/linux_logo.png', _external=True) }}" alt="Lin" class="logo-split">
+            <span class="percentage">{{ "%.1f"|format(percentage_split_data.linux.current_percentage) }}%</span>
+            <span class="trend">({{ '%+.1f'|format(percentage_split_data.linux.diff_percentage) }}%) {{ percentage_split_data.linux.trend }}</span>
+            <div class="vm-count">{{ percentage_split_data.linux.current_count }} VM Linux</div>
+        </div>
+    </div>
+    <p style="text-align:center; font-size:0.8em; color: #777;">Basé sur {{ percentage_split_data.total_os_vms_current }} VM avec OS identifié.</p>
+    {% else %}<p>Données de répartition % MS/Linux non disponibles.</p>{% endif %}
+
+    <h4>Nouvelles Machines Virtuelles Créées</h4>
+    {% if newly_created_vms_list %}
+        <table class="summary-table">
+            <thead><tr><th>Nom VM</th><th>Collectivité</th><th>Usage</th><th>Type</th><th>Date Création</th></tr></thead>
+            <tbody>
+            {% for vm in newly_created_vms_list %}
+            <tr><td>{{ vm.vm_name }}</td><td>{{ vm.entity }}</td><td>{{ vm.usage_description }}</td><td>{{ vm.vm_type }}</td>
+                <td>{% if vm.creation_date_str %}{% set dt = vm.creation_date_str.split('-') %}{{ dt[2] }}/{{ dt[1] }}/{{ dt[0] }}{% else %}N/A{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}<p>Aucune nouvelle VM pour cette période de rapport.</p>{% endif %}
+    
+    <div class="page-break"></div> {# Forcer un saut de page avant la prochaine section majeure #}
+
+    <h2>Indicateurs Comptes Active Directory</h2>
+    {% if ad_summary_data %}
+        <table class="summary-table">
+            <thead><tr><th></th><th>Agglomération</th><th>Ville</th></tr></thead>
+            <tbody>
+                <tr><td>Nbre total de compte</td><td>{{

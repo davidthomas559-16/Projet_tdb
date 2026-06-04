@@ -1,0 +1,10 @@
+# On cache les fichiers de configuration
+.env
+
+# On cache la base de données locale pour ne pas envoyer vos données de test
+ma_base_de_donnees.db
+
+SQLiteDatabaseBrowserPortable/
+Sauvegarde/
+__pycache__/
+tmp/

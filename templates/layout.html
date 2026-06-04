@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8">
+    {# Le titre de la page sera défini par chaque template enfant, avec une valeur par défaut #}
+    <title>{{ title | default('Application Indicateurs') }} - Mon Projet</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0/dist/chartjs-plugin-datalabels.min.js"></script>
+	
+	{#<link href="https://cdn.jsdelivr.net/npm/gridstack@7.2.3/dist/gridstack.min.css" rel="stylesheet"/>#}
+    {#<script src="https://cdn.jsdelivr.net/npm/gridstack@7.2.3/dist/gridstack-all.js"></script>#}
+    
+    {# Enregistrement global du plugin datalabels pour qu'il soit disponible pour tous les graphiques #}
+    <script>
+        // Il est préférable de l'enregistrer une seule fois ici plutôt que dans chaque template
+        Chart.register(ChartDataLabels);
+    </script>
+
+    <style>
+        /* --- Styles Globaux et de Layout --- */
+        
+        /* Réinitialisation basique */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0; 
+            display: flex; /* Active Flexbox pour le layout général */
+            min-height: 100vh; 
+            font-size: 16px;
+            line-height: 1.5;
+            color: #333;
+            background-color: #f4f6f9; /* Fond général de l'application */
+        }
+
+        /* Barre Latérale (Menu) */
+        .sidebar {
+            width: 260px;
+            background-color: #2c3e50; /* Bleu nuit */
+            color: #ecf0f1;   /* Texte clair */
+            padding: 25px 20px;
+            box-shadow: 3px 0 6px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            position: fixed; /* Fixe la sidebar pour qu'elle ne défile pas avec le contenu */
+            top: 0;
+            left: 0;
+            bottom: 0;
+            overflow-y: auto; /* Permet le défilement du menu si le contenu est trop long */
+        }
+        .sidebar .app-title {
+            color: #ffffff;
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 30px;
+            font-size: 1.5em;
+            font-weight: bold;
+            border-bottom: 1px solid #4a627a;
+            padding-bottom: 20px;
+        }
+        .sidebar nav ul {
+            list-style: none;
+        }
+        .sidebar nav ul li a {
+            display: block;
+            padding: 12px 18px;
+            color: #bdc3c7; /* Gris clair pour les liens */
+            text-decoration: none;
+            border-radius: 5px;
+            margin-bottom: 8px;
+            transition: background-color 0.2s ease, color 0.2s ease;
+            font-size: 0.95em;
+        }
+        .sidebar nav ul li a:hover, 
+        .sidebar nav ul li a.active {
+            background-color: #1abc9c; /* Vert d'eau au survol/actif */
+            color: #ffffff;
+            font-weight: bold;
+        }
+
+        /* Filtre de date dans la Sidebar */
+        .sidebar .filter-form-sidebar {
+            margin-top: auto; /* Pousse le formulaire en bas */
+            padding-top: 25px;
+            border-top: 1px solid #4a627a;
+        }
+        .sidebar .filter-form-sidebar h3 {
+            font-size: 1.1em;
+            margin-bottom: 15px;
+            color: #ecf0f1;
+        }
+        .sidebar .filter-form-sidebar label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.9em;
+            color: #bdc3c7;
+        }
+        .sidebar .filter-form-sidebar select, 
+        .sidebar .filter-form-sidebar button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+            border: 1px solid #4a627a;
+            background-color: #ecf0f1; 
+            color: #2c3e50;
+            font-size: 0.9em;
+        }
+        .sidebar .filter-form-sidebar button {
+            background-color: #1abc9c; 
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            border-color: #16a085;
+        }
+        .sidebar .filter-form-sidebar button:hover {
+            background-color: #16a085;
+        }
+
+        /* Contenu Principal */
+        .main-content {
+            flex-grow: 1; 
+            padding: 25px 35px;
+            margin-left: 260px; /* Doit correspondre à la largeur de la sidebar */
+            overflow-y: auto; 
+        }
+
+        /* Styles pour les messages Flash */
+        .messages { list-style: none; padding: 0; margin: 0 0 20px 0; }
+        .messages li { padding: 12px 18px; margin-bottom: 10px; border-radius: 5px; font-size: 0.95em; }
+        .messages li.error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .messages li.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .messages li.info { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .messages li.warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+
+        /* Styles communs pour le contenu principal */
+        .main-content .page-header { color: #2c3e50; margin-top: 0; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid #dee2e6; font-size: 1.8em; }
+        .main-content h2.section-title { color: #2980b9; text-align: center; margin-top: 30px; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #dee2e6; font-size: 1.5em; }
+        .main-content h3.subsection-title { color: #34495e; text-align: center; margin-top: 25px; margin-bottom: 15px; font-size: 1.3em; }
+        
+        .summary-table { width: 100%; max-width: 2050px; margin: 0 auto; border-collapse: collapse; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border: 1px solid #e0e0e0; background-color: #fff;}
+        .summary-table th, .summary-table td { border: 1px solid #e0e0e0; padding: 8px 10px; vertical-align: middle; }
+        .summary-table th { background-color: #f7f9fc; color: #333; font-weight: 600; }
+        .summary-table td:first-child { text-align: left; font-weight: 500; }
+        
+        .charts-group-container { display: flex; flex-wrap: wrap; gap: 25px; justify-content: center; margin-top: 20px; margin-bottom: 30px; }
+        .chart-section { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 600px; padding: 20px; border: 1px solid #e0e0e0; border-radius: 6px; background-color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .chart-canvas-container { width: 100%; margin-bottom: 15px; }
+		.export-chart-btn {
+			position: absolute;
+			top: 15px;
+			right: 15px;
+			padding: 4px 8px;
+			font-size: 12px;
+			font-weight: bold;
+			color: #fff;
+			background-color: #3498db; /* Bleu */
+			border: none;
+			border-radius: 4px;
+			cursor: pointer;
+			opacity: 0.2; /* Le rendre très discret par défaut */
+			transition: opacity 0.2s ease-in-out;
+			z-index: 10; /* S'assurer qu'il est au-dessus des autres éléments */
+		}
+		.chart-section:hover .export-chart-btn {
+			opacity: 1; /* Le bouton devient pleinement visible au survol de la section */
+		}
+
+        .custom-vertical-legend { list-style: none; padding: 0; margin: 15px auto 0 auto; display: flex; flex-direction: column; align-items: flex-start; max-width: 300px;}
+        .custom-vertical-legend li { display: flex; align-items: center; margin-bottom: 6px; font-size: 0.9em;}
+        .custom-vertical-legend .legend-color-box { width: 14px; height: 14px; margin-right: 8px; border: 1px solid #ddd; flex-shrink: 0;}
+        
+        .custom-line-legend-table { width: auto; max-width: 450px; margin: 15px auto 0 auto; border-collapse: collapse; }
+        .custom-line-legend-table td { padding: 4px 8px; vertical-align: middle; }
+        .legend-item-cell-content { display: flex; align-items: center; }
+        .custom-line-legend-table .legend-color-box { width: 12px; height: 12px; margin-right: 6px; border: 1px solid #eee; flex-shrink: 0;}
+        .custom-line-legend-table .legend-text { font-size: 0.85em; }
+
+        .unsupported-os-row { background-color: #ffebee; }
+        .approaching-eol-row { background-color: #fffde7; }
+        .well-supported-os-row { background-color: #e8f5e9; }
+        .eol-tag { font-weight: bold; font-size: 0.85em; margin-left: 5px; }
+        .unsupported-os-tag { color: #d32f2f; }
+        .approaching-eol-tag { color: #ff8f00; }
+
+        .percentage-split-container { display: flex; justify-content: space-around; align-items: center; padding: 20px; margin-top: 30px; margin-bottom: 30px; border: 1px solid #eee; border-radius: 8px; background-color: #f9f9f9; max-width: 700px; margin-left: auto; margin-right: auto; }
+        .os-split-block { text-align: center; padding: 15px; }
+        .os-split-block img.logo-split { width: 60px; height: 60px; margin-bottom: 10px; }
+        .os-split-block .percentage { font-size: 2em; font-weight: bold; display: block; }
+        .os-split-block .trend { font-size: 1.2em; font-weight: bold; margin-left: 5px; }
+        .os-split-block .vm-count { font-size: 0.9em; color: #777; }
+		
+		/* --- Styles pour le Tableau Kanban --- */
+		.kanban-board {
+			display: flex;
+			gap: 20px; /* Espace entre les colonnes */
+			justify-content: space-between;
+			margin-top: 20px;
+		}
+		.kanban-column {
+			flex: 1; /* Chaque colonne prend une part égale de l'espace */
+			background-color: #e9ecef; /* Fond gris clair pour les colonnes */
+			border-radius: 6px;
+			padding: 15px;
+		}
+		.kanban-column h4 {
+			margin-top: 0;
+			margin-bottom: 15px;
+			padding-bottom: 10px;
+			border-bottom: 2px solid #ced4da;
+			text-align: center;
+		}
+		.kanban-card {
+			background-color: #ffffff;
+			border-radius: 4px;
+			padding: 12px;
+			margin-bottom: 10px;
+			box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+		}
+		.kanban-card p {
+			margin: 0 0 8px 0;
+			font-size: 0.95em;
+		}
+		.kanban-card .card-footer {
+			font-size: 0.8em;
+			color: #6c757d; /* Gris */
+			display: flex;
+			justify-content: space-between;
+			border-top: 1px solid #f1f1f1;
+			padding-top: 8px;
+			margin-top: 8px;
+		}
+		.kanban-column.termine .kanban-card {
+			background-color: #f8f9fa; /* Fond légèrement différent pour les tâches terminées */
+			opacity: 0.8; /* Un peu estompé */
+		}
+		/* --- NOUVEAUX Styles pour la jauge de progression des activités --- */
+		.kanban-card .progress-container {
+			background-color: #e9ecef; /* Couleur de fond de la jauge */
+			border-radius: 5px;
+			height: 8px; /* Hauteur de la jauge */
+			width: 100%;
+			margin-bottom: 8px;
+			overflow: hidden; /* Pour que la barre de remplissage reste contenue */
+		}
+
+		.kanban-card .progress-fill {
+			background-color: #1abc9c; /* Couleur de la progression (vert d'eau) */
+			height: 100%;
+			border-radius: 5px;
+			transition: width 0.4s ease-in-out; /* Petite animation lors du chargement */
+		}
+		
+		/* --- NOUVEAUX Styles pour les cartes d'activité --- */
+		.activity-card {
+			position: relative;
+			padding: 15px; 
+			border: 1px solid #ddd; 
+			border-radius: 5px; 
+			margin-bottom: 20px; 
+			background-color: #fefefe;
+			box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+		}
+		.activity-card .card-header { margin-bottom: 15px; }
+		.activity-card .card-start-date { font-size: 0.9em; color: #666; margin-bottom: 15px; }
+		.activity-card .card-body { display: flex; gap: 15px; align-items: flex-start; flex-wrap: wrap; }
+		.activity-card .form-group { display: flex; flex-direction: column; flex: 1; min-width: 120px; }
+		
+		/* Largeurs spécifiques pour certains champs */
+		.activity-card .form-group.motif, 
+		.activity-card .form-group.observations { flex: 2; }
+
+		/* Normalisation de l'apparence de tous les champs de formulaire dans la carte */
+		.activity-card input, 
+		.activity-card select, 
+		.activity-card textarea { width: 100%; padding: 8px; font-size: 0.9em; border: 1px solid #ccc; border-radius: 4px; margin-top: 4px; }
+		.activity-card .card-footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 15px; border-top: 1px solid #eee; padding-top: 15px; }
+		.activity-card .btn-update { padding: 8px 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; order: 2; /* Met le bouton MAJ à droite */}
+		.activity-card .btn-delete { background: none; border: none; color: #dc3545; cursor: pointer; font-size: 1.5em; padding: 0 5px; order: 1; /* Met la poubelle à gauche du bouton MAJ */ }
+		
+		/* --- Styles pour le Kanban du Rapport (dans la fenêtre modale) --- */
+		.kanban-board-report { 
+			display: flex; 
+			gap: 15px; 
+		}
+		.kanban-board-report .kanban-column { 
+			flex: 1; 
+			background-color: #f8f9fa; /* Fond de colonne uniforme */
+			border-radius: 6px; 
+			padding: 10px; 
+		}
+		.kanban-board-report .kanban-column h4 { 
+			margin-top: 0; 
+			margin-bottom: 10px; 
+			text-align: center; 
+			font-size: 1em; 
+		}
+		.kanban-card-report { 
+			background-color: #ffffff; 
+			border-radius: 4px; 
+			padding: 10px; 
+			margin-bottom: 8px; 
+			box-shadow: 0 1px 2px rgba(0,0,0,0.1); 
+			/* La bordure gauche est maintenant utilisée pour le code couleur */
+			border-left: 4px solid #3498db; /* Bleu par défaut pour "A l'étude" */
+		}
+		/* Appliquer la couleur ROUGE pour la bordure des cartes "En cours" */
+		.kanban-board-report .kanban-column.en-cours .kanban-card-report {
+			border-left-color: #e74c3c; /* Rouge */
+		}
+		/* Appliquer la couleur VERTE pour la bordure des cartes "Terminé" */
+		.kanban-board-report .kanban-column.termine .kanban-card-report {
+			border-left-color: #2ecc71; /* Vert */
+			background-color: #f8f9fa; /* Garder un fond de carte légèrement différent pour "Terminé" */
+		}
+		.kanban-card-report .card-header-report { 
+			display: flex; 
+			justify-content: space-between; 
+			align-items: flex-start; 
+			margin-bottom: 8px; 
+		}
+		/* Style de texte uniforme pour TOUTES les descriptions, SANS texte barré */
+		.kanban-card-report .description { 
+			font-size: 0.9em; 
+			font-weight: bold; 
+			padding-right: 10px; 
+		}
+		.kanban-card-report .entity { 
+			font-size: 0.8em; 
+			color: #6c757d; 
+			white-space: nowrap; 
+			font-style: italic; 
+		}
+		.progress-container {
+			background-color: #e9ecef;
+			border-radius: 5px;
+			height: 8px;
+			width: 100%;
+			margin-bottom: 8px;
+			overflow: hidden;
+		}
+
+		.progress-fill {
+			background-color: #1abc9c;
+			height: 100%;
+			border-radius: 5px;
+			transition: width 0.4s ease-in-out;
+		}
+		
+		/* --- NOUVEAUX Styles pour l'accordéon des activités --- */
+		.activity-card.is-collapsible .accordion-header {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			cursor: pointer;
+			padding: 10px;
+			background-color: #f8f9fa;
+			border-radius: 5px;
+			border: 1px solid transparent;
+			transition: background-color 0.2s ease;
+		}
+
+		.activity-card.is-collapsible .accordion-header:hover {
+			background-color: #e9ecef;
+		}
+
+		.activity-card.is-collapsible .header-description {
+			font-weight: bold;
+			color: #34495e;
+		}
+
+		.activity-card.is-collapsible .accordion-icon {
+			font-size: 0.8em;
+			transition: transform 0.3s ease;
+		}
+
+		/* Le contenu qui sera caché/montré */
+		.activity-card.is-collapsible .accordion-content {
+			display: none; /* Caché par défaut */
+			padding: 15px;
+			border-top: 1px solid #eee;
+		}
+
+		/* Styles pour l'état "actif" (déplié) */
+		.activity-card.is-collapsible.active .accordion-content {
+			display: block; /* Affiche le contenu */
+		}
+
+		.activity-card.is-collapsible.active .accordion-header {
+			border-bottom-left-radius: 0;
+			border-bottom-right-radius: 0;
+			border-color: #ddd;
+		}
+
+		.activity-card.is-collapsible.active .accordion-icon {
+			transform: rotate(180deg); /* Fait tourner l'icône (flèche) */
+		}
+		
+    </style>
+	
+</head>
+
+<body>
+    <aside class="sidebar">
+        <h2 class="app-title">Tableaux de Bord</h2>
+        <nav>
+            <ul>
+                {# 'request.endpoint' est fourni par Flask et permet de styler le lien de la page active #}
+                <li><a href="{{ url_for('back_office_page') }}" class="{{ 'active' if request.endpoint == 'back_office_page' else '' }}">Administration</a></li>
+                <li><a href="{{ url_for('principal_dashboard_page') }}" class="{{ 'active' if request.endpoint == 'principal_dashboard_page' else '' }}">Dashboard Principal</a></li>
+                {# Les anciennes routes vers les dashboards spécifiques peuvent être supprimées #}
+            </ul>
+        </nav>
+
+        <div class="filter-form-sidebar">
+            <h3>Filtre Global</h3>
+            {# L'action est vide pour soumettre à la page courante avec les nouveaux paramètres de date #}
+            <form method="GET" action=""> 
+                <label for="sidebar_year">Année :</label>
+                <select name="year" id="sidebar_year">
+                    {% if global_available_years %}
+                        {% for y in global_available_years %}
+                            <option value="{{ y }}" {% if y == global_selected_year %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                    {% else %}
+                        <option value="{{ global_selected_year }}">{{ global_selected_year }}</option>
+                    {% endif %}
+                </select>
+
+                <label for="sidebar_month">Mois :</label>
+                <select name="month" id="sidebar_month">
+                    {% for m_val, m_name in [(1,'Janv'),(2,'Févr'),(3,'Mars'),(4,'Avril'),(5,'Mai'),(6,'Juin'),(7,'Juil'),(8,'Août'),(9,'Sept'),(10,'Oct'),(11,'Nov'),(12,'Déc')] %}
+                        <option value="{{ m_val }}" {% if m_val == global_selected_month %}selected{% endif %}>{{ m_name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit">Appliquer</button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <ul class="messages">
+                {% for category, message in messages %}
+                    <li class="{{ category }}">{{ message }}</li>
+                {% endfor %}
+                </ul>
+            {% endif %}
+        {% endwith %}
+
+        {% block page_content %}
+        <h1 class="page-header">Bienvenue</h1>
+        <p>Veuillez sélectionner une option dans le menu de gauche.</p>
+        {% endblock %}
+    </main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+
+{% block page_content %}
+    {# Ce bloc définit le contenu qui sera injecté dans la zone principale du layout.html #}
+    
+    <h1 class="page-header">Bienvenue sur l'Application de Suivi des Indicateurs</h1>
+    
+    <div style="font-size: 1.1em; line-height: 1.6;">
+        <p>Cette application vous permet de centraliser, visualiser et générer des rapports sur les indicateurs clés de plusieurs services.</p>
+        <br>
+        <p>Veuillez utiliser le menu de navigation sur la gauche pour :</p>
+        <ul style="margin-left: 20px; margin-top: 10px;">
+            <li>Accéder à la page d'<strong>Administration</strong> pour téléverser de nouveaux fichiers Excel et gérer les paramètres.</li>
+            <li>Consulter le <strong>Dashboard Principal</strong> pour une vue d'ensemble de tous vos indicateurs.</li>
+        </ul>
+        <br>
+        <p>Le filtre de date global dans le menu vous permet d'analyser les données pour une période spécifique sur l'ensemble des tableaux de bord.</p>
+    </div>
+{% endblock %}
